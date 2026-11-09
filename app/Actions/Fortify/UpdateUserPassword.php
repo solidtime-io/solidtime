@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Fortify;
 
 use App\Models\User;
+use App\Service\AppSessionService;
 use App\Service\IdentityConfirmationService;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -39,5 +40,11 @@ class UpdateUserPassword implements UpdatesUserPasswords
         $user->forceFill([
             'password' => Hash::make($input['password']),
         ])->save();
+
+        // Log out other browsers, but not apps (e.g. the desktop app) and API tokens: the profile tells users who think
+        // their account is compromised to log those out as well. Other browser sessions are ended by the
+        // AuthenticateSession middleware once the password hash changed (Fortify updates the hash of the current
+        // session), deleting their records keeps them from being listed as active sessions.
+        app(AppSessionService::class)->endBrowserSessions($user, request()->hasSession() ? request()->session()->getId() : null);
     }
 }

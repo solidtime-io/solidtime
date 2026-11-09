@@ -41,7 +41,17 @@ const updatePassword = () => {
         <template #title> Update Password </template>
 
         <template #description>
-            Ensure your account is using a long, random password to stay secure.
+            <span class="block"
+                >Ensure your account is using a long, random password to stay secure.</span
+            >
+            <span class="block mt-3">
+                Changing your password logs you out of all other browser sessions. The desktop app
+                and your API tokens stay signed in.
+            </span>
+            <span class="block mt-3">
+                If you are changing your password because you think your account was compromised,
+                also log out your apps under "Sessions" and revoke your API tokens.
+            </span>
         </template>
 
         <template #form>

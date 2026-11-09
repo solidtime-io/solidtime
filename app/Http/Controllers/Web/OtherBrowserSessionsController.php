@@ -11,7 +11,6 @@ use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Actions\ConfirmPassword;
 
@@ -36,7 +35,7 @@ class OtherBrowserSessionsController extends Controller
                 ]);
             }
 
-            $this->deleteOtherSessionRecords($request);
+            $appSessionService->endBrowserSessions($user, $request->session()->getId());
             $appSessionService->revokeAppSessions($user);
 
             return back(303);
@@ -54,25 +53,9 @@ class OtherBrowserSessionsController extends Controller
 
         $guard->logoutOtherDevices($password);
 
-        $this->deleteOtherSessionRecords($request);
+        $appSessionService->endBrowserSessions($user, $request->session()->getId());
         $appSessionService->revokeAppSessions($user);
 
         return back(303);
-    }
-
-    /**
-     * Delete the other browser session records from storage.
-     */
-    protected function deleteOtherSessionRecords(Request $request): void
-    {
-        if (config('session.driver') !== 'database') {
-            return;
-        }
-
-        DB::connection(config('session.connection'))
-            ->table(config('session.table', 'sessions'))
-            ->where('user_id', $request->user()->getAuthIdentifier())
-            ->where('id', '!=', $request->session()->getId())
-            ->delete();
     }
 }
