@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Web;
 
 use App\Models\User;
+use App\Service\AppSessionService;
 use App\Service\IdentityConfirmationService;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Http\RedirectResponse;
@@ -17,9 +18,9 @@ use Laravel\Fortify\Actions\ConfirmPassword;
 class OtherBrowserSessionsController extends Controller
 {
     /**
-     * Log the user out of their other browser sessions across all devices.
+     * Log the user out of their other browser sessions and apps across all devices.
      */
-    public function destroy(Request $request, StatefulGuard $guard, IdentityConfirmationService $identityConfirmationService): RedirectResponse
+    public function destroy(Request $request, StatefulGuard $guard, IdentityConfirmationService $identityConfirmationService, AppSessionService $appSessionService): RedirectResponse
     {
         /** @var User $user */
         $user = $request->user();
@@ -36,6 +37,7 @@ class OtherBrowserSessionsController extends Controller
             }
 
             $this->deleteOtherSessionRecords($request);
+            $appSessionService->revokeAppSessions($user);
 
             return back(303);
         }
@@ -53,6 +55,7 @@ class OtherBrowserSessionsController extends Controller
         $guard->logoutOtherDevices($password);
 
         $this->deleteOtherSessionRecords($request);
+        $appSessionService->revokeAppSessions($user);
 
         return back(303);
     }

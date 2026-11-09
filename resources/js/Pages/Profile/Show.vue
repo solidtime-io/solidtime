@@ -7,7 +7,7 @@ import SectionBorder from '@/Components/SectionBorder.vue';
 import TwoFactorAuthenticationForm from '@/Pages/Profile/Partials/TwoFactorAuthenticationForm.vue';
 import UpdatePasswordForm from '@/Pages/Profile/Partials/UpdatePasswordForm.vue';
 import UpdateProfileInformationForm from '@/Pages/Profile/Partials/UpdateProfileInformationForm.vue';
-import type { Session } from '@/types/jetstream';
+import type { AppSession, Session } from '@/types/jetstream';
 import ApiTokensForm from '@/Pages/Profile/Partials/ApiTokensForm.vue';
 import ThemeForm from '@/Pages/Profile/Partials/ThemeForm.vue';
 import NotificationSettingsForm from '@/Pages/Profile/Partials/NotificationSettingsForm.vue';
@@ -17,6 +17,7 @@ import { computed } from 'vue';
 defineProps<{
     confirmsTwoFactorAuthentication: boolean;
     sessions: Session[];
+    appSessions: AppSession[];
 }>();
 
 const { user } = useUserQuery();
@@ -85,6 +86,7 @@ const confirmsWithPassword = computed(() => user.value?.confirms_with_password ?
                 <LogoutOtherBrowserSessionsForm
                     :sessions="sessions"
                     :confirms-with-password="confirmsWithPassword"
+                    :app-sessions="appSessions"
                     class="mt-10 sm:mt-0" />
                 <SectionBorder />
 
