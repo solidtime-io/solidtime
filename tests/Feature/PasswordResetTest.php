@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\Passport\Client;
+use App\Models\Passport\Token;
 use App\Models\User;
 use App\Service\AuthenticationContract;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Fortify\Features;
@@ -95,6 +98,82 @@ class PasswordResetTest extends TestCase
 
             return true;
         });
+    }
+
+    private function resetPassword(User $user): void
+    {
+        Notification::fake();
+
+        $this->post('/forgot-password', [
+            'email' => $user->email,
+        ]);
+
+        Notification::assertSentTo($user, ResetPassword::class, function (object $notification) use ($user) {
+            $response = $this->post('/reset-password', [
+                'token' => $notification->token,
+                'email' => $user->email,
+                'password' => 'new-password',
+                'password_confirmation' => 'new-password',
+            ]);
+
+            $response->assertSessionHasNoErrors();
+
+            return true;
+        });
+    }
+
+    /**
+     * @return array{0: User, 1: Token, 2: Token}
+     */
+    private function createUserWithAppAndApiToken(): array
+    {
+        $user = User::factory()->create();
+        $desktopToken = Token::factory()->forUser($user)->forClient(Client::factory()->desktopClient()->create())->create([
+            'expires_at' => now()->addDay(),
+        ]);
+        $apiToken = Token::factory()->forUser($user)->forClient(Client::factory()->personalAccessClient()->create())->create([
+            'expires_at' => now()->addDay(),
+        ]);
+
+        return [$user, $desktopToken, $apiToken];
+    }
+
+    public function test_resetting_password_keeps_app_tokens_and_api_tokens(): void
+    {
+        if (! Features::enabled(Features::resetPasswords())) {
+            $this->markTestSkipped('Password updates are not enabled.');
+        }
+        [$user, $desktopToken, $apiToken] = $this->createUserWithAppAndApiToken();
+
+        $this->resetPassword($user);
+
+        $this->assertFalse($desktopToken->fresh()->revoked);
+        $this->assertFalse($apiToken->fresh()->revoked);
+    }
+
+    public function test_resetting_password_deletes_the_stored_browser_sessions_of_the_user(): void
+    {
+        if (! Features::enabled(Features::resetPasswords())) {
+            $this->markTestSkipped('Password updates are not enabled.');
+        }
+        config(['session.driver' => 'database']);
+        $user = User::factory()->create();
+        $otherUser = User::factory()->create();
+        foreach (['session-of-user' => $user, 'session-of-other-user' => $otherUser] as $id => $owner) {
+            DB::table('sessions')->insert([
+                'id' => $id,
+                'user_id' => $owner->getKey(),
+                'ip_address' => '192.0.2.10',
+                'user_agent' => '',
+                'payload' => '',
+                'last_activity' => now()->timestamp,
+            ]);
+        }
+
+        $this->resetPassword($user);
+
+        $this->assertDatabaseMissing('sessions', ['id' => 'session-of-user']);
+        $this->assertDatabaseHas('sessions', ['id' => 'session-of-other-user']);
     }
 
     public function test_password_reset_targets_the_real_user_when_a_placeholder_user_with_the_same_email_exists(): void

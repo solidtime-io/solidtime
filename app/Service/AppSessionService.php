@@ -7,6 +7,8 @@ namespace App\Service;
 use App\Models\Passport\RefreshToken;
 use App\Models\Passport\Token;
 use App\Models\User;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Facades\DB;
 
 class AppSessionService
 {
@@ -16,9 +18,34 @@ class AppSessionService
      */
     public function revokeAppSessions(User $user): void
     {
+        $this->revokeTokens($user, false);
+    }
+
+    /**
+     * End the browser sessions of the given user, except the one with the given id (e.g. the current one), by deleting
+     * their stored records. Only possible with the database session driver: with other drivers the sessions are ended
+     * by the AuthenticateSession middleware once the password hash changed.
+     */
+    public function endBrowserSessions(User $user, ?string $exceptSessionId = null): void
+    {
+        if (config('session.driver') !== 'database') {
+            return;
+        }
+
+        DB::connection(config('session.connection'))
+            ->table(config('session.table', 'sessions'))
+            ->where('user_id', $user->getKey())
+            ->when($exceptSessionId !== null, function (QueryBuilder $query) use ($exceptSessionId): void {
+                $query->where('id', '!=', $exceptSessionId);
+            })
+            ->delete();
+    }
+
+    private function revokeTokens(User $user, bool $apiTokens): void
+    {
         $tokenIds = Token::query()
             ->where('user_id', '=', $user->getKey())
-            ->isApiToken(false)
+            ->isApiToken($apiTokens)
             ->where('revoked', '=', false)
             ->pluck('id');
 
