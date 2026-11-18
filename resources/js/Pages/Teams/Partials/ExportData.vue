@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useWhitelabel } from '@/utils/whitelabel';
 import PrimaryButton from '@/packages/ui/src/Buttons/PrimaryButton.vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { storeToRefs } from 'pinia';
@@ -177,6 +178,8 @@ function statusLabel(item: Export): string {
     }
     return item.status;
 }
+
+const whitelabel = useWhitelabel();
 </script>
 
 <template>
@@ -211,8 +214,8 @@ function statusLabel(item: Export): string {
                 </PrimaryButton>
                 <div class="flex flex-col items-center gap-1">
                     <p class="max-w-md text-text-secondary">
-                        Export your solidtime organization data. This will include all clients,
-                        projects, tasks, and time entries.
+                        Export your {{ whitelabel.name }} organization data. This will include all
+                        clients, projects, tasks, and time entries.
                     </p>
                     <ImportLinkButton
                         href="https://docs.solidtime.io/user-guide/export"
