@@ -10,6 +10,7 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { type DefineComponent } from 'vue';
 import { setupPrefetching } from '@/utils/prefetch';
 import { getWhitelabel } from '@/utils/whitelabel';
+import { withTabTimer } from '@/utils/useTabTimerIndicator';
 
 interface ExtensionManifest {
     name?: string;
@@ -59,7 +60,8 @@ function resolveExtensionDirectory(moduleName: string): string {
 }
 
 createInertiaApp({
-    title: (title) => (title ? `${title} - ${getWhitelabel().name}` : getWhitelabel().name),
+    title: (title) =>
+        withTabTimer(title ? `${title} - ${getWhitelabel().name}` : getWhitelabel().name),
     resolve: (name) => {
         // "Module::Page" (both halves present) resolves to that extension's page
         // directory; everything else is a host page under resources/js/Pages.
