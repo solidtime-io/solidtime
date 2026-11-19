@@ -186,7 +186,12 @@ function formatReport(report: ImportReport | null): string {
             ([count, singular, plural]) =>
                 `${count.toLocaleString()} ${count === 1 ? singular : plural}`
         );
-    return created.length > 0 ? `Created ${created.join(', ')}` : 'Nothing new to create';
+    const skipped = report.time_entries.skipped;
+    const summary = created.length > 0 ? `Created ${created.join(', ')}` : 'Nothing new to create';
+    if (skipped > 0) {
+        return `${summary}. Skipped ${skipped.toLocaleString()} existing ${skipped === 1 ? 'time entry' : 'time entries'}`;
+    }
+    return summary;
 }
 
 function importDescription(item: Import): string {

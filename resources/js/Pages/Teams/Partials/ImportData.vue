@@ -105,7 +105,11 @@ function statusLabel(item: Import): string {
                             {{ item.report.time_entries.created }} time entries,
                             {{ item.report.projects.created }} projects,
                             {{ item.report.clients.created }} clients,
-                            {{ item.report.tasks.created }} tasks created
+                            {{ item.report.tasks.created }} tasks created<template
+                                v-if="item.report.time_entries.skipped > 0"
+                                >, {{ item.report.time_entries.skipped }} existing time entries
+                                skipped</template
+                            >
                         </div>
                         <div
                             v-else-if="item.status === 'failed' && item.error_message"
