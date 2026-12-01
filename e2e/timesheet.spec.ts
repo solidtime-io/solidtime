@@ -416,13 +416,17 @@ test('can navigate forward and return to current week', async ({ page }) => {
     // header label flips.
     await page.getByTestId('timesheet_next_week').click();
 
-    // Should no longer show "This Week"
+    // Should no longer show "This Week" and persist the date query param across reloads
     await expect(page.getByTestId('timesheet_week_display')).not.toContainText('This Week');
+    await expect(page).toHaveURL(/[?&]date=\d{4}-\d{2}-\d{2}$/);
+    await page.reload();
+    await expect(page.getByTestId('timesheet_week_display')).toContainText('Next Week');
 
     // Go back to this week
     await page.getByTestId('timesheet_week_display').click();
 
     await expect(page.getByTestId('timesheet_week_display')).toContainText('This Week');
+    await expect(page).toHaveURL(/\/timesheet$/);
 });
 
 // ──────────────────────────────────────────────────

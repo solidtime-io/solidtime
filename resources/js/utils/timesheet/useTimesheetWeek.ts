@@ -1,7 +1,12 @@
 import { computed, ref, watch } from 'vue';
+import { useUrlSearchParams } from '@vueuse/core';
 import type { Dayjs } from 'dayjs';
 import { useQueryClient } from '@tanstack/vue-query';
-import { getDayJsInstance } from '@/packages/ui/src/utils/time';
+import {
+    getDayJsInstance,
+    getWeekStartForDate,
+    parseLocalDate,
+} from '@/packages/ui/src/utils/time';
 import { getUserTimezone } from '@/packages/ui/src/utils/settings';
 import { prefetchTimesheetWeek } from '@/utils/useTimesheetQuery';
 import { getInitialWeekRange } from '@/utils/useTimeEntriesCalendarQuery';
@@ -20,7 +25,11 @@ export function useTimesheetWeek() {
     const dayjs = getDayJsInstance();
     const queryClient = useQueryClient();
 
-    const weekStart = ref<Dayjs>(getInitialWeekRange().start);
+    const urlParams = useUrlSearchParams<Partial<Record<'date', string>>>('history');
+    const initialDateParam = parseLocalDate(urlParams.date);
+    const weekStart = ref<Dayjs>(
+        initialDateParam ? getWeekStartForDate(initialDateParam) : getInitialWeekRange().start
+    );
     const weekEnd = computed(() => weekStart.value.add(7, 'day'));
 
     const weekDays = computed(() => {
@@ -42,7 +51,7 @@ export function useTimesheetWeek() {
         return dayjs().tz(tz).format('YYYY-MM-DD');
     });
 
-    // Prefetch adjacent weeks so prev/next feels instant.
+    // Prefetch adjacent weeks so prev/next feels instant and sync the URL query param.
     watch(
         weekStart,
         () => {
@@ -52,6 +61,11 @@ export function useTimesheetWeek() {
             const nextEnd = weekStart.value.add(14, 'day');
             prefetchTimesheetWeek(queryClient, prevStart, prevEnd);
             prefetchTimesheetWeek(queryClient, nextStart, nextEnd);
+
+            const nextDate = isCurrentWeek.value ? undefined : weekStart.value.format('YYYY-MM-DD');
+            if (urlParams.date !== nextDate) {
+                urlParams.date = nextDate;
+            }
         },
         { immediate: true }
     );
