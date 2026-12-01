@@ -44,6 +44,7 @@
         "vite-plugin-dts": "^4.5.4"
     },
     "peerDependencies": {
+        "@solidtime/api": "^0.0.8",
         "@tanstack/vue-query": "^5.0.0",
         "@vueuse/core": "^12.5.0 || ^14.0.0",
         "axios": "^1.6.4",
