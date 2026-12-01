@@ -254,17 +254,31 @@ test('test that calendar navigation buttons work', async ({ page }) => {
     await expect(page.locator('.fc')).toBeVisible();
     await expect(page.getByTestId('calendar-title')).toContainText('This Week');
 
-    // Navigate between named periods.
+    // Navigate between named periods and preserve context across reloads.
     await page.getByRole('button', { name: 'Previous' }).click();
     await expect(page.getByTestId('calendar-title')).toContainText('Last Week');
+    await expect(page).toHaveURL(/[?&]date=\d{4}-\d{2}-\d{2}$/);
+    await page.reload();
+    await expect(page.locator('.fc')).toBeVisible();
+    await expect(page.getByTestId('calendar-title')).toContainText('Last Week');
+
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByTestId('calendar-title')).toContainText('This Week');
+    await expect(page).toHaveURL(/\/calendar$/);
 
     // Navigate forward first, then use the range button to return to today.
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByTestId('calendar-title')).toContainText('Next Week');
     await page.getByRole('button', { name: 'today' }).click();
     await expect(page.getByTestId('calendar-title')).toContainText('This Week');
+
+    // Day view persists via ?view=day across reloads.
+    await page.getByRole('tab', { name: 'day' }).click();
+    await expect(page).toHaveURL(/[?&]view=day$/);
+    await page.reload();
+    await expect(page.locator('.fc')).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'day' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('calendar-title')).toContainText('Today');
 });
 
 test('test that editing time entry description via calendar modal works', async ({ page, ctx }) => {

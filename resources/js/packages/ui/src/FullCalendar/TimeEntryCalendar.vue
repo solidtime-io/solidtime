@@ -13,7 +13,7 @@ import {
 import { useLocalStorage } from '@vueuse/core';
 import { useCssVariable } from '../utils/useCssVariable';
 import { useBreaksEnabled } from '../utils/useBreaksEnabled';
-import { getLocalizedDayJs, getLocalizedDayJsFromMinutes } from '../utils/time';
+import { getLocalizedDayJs, parseLocalDate } from '../utils/time';
 import { LoadingSpinner, TimeEntryCreateModal, TimeEntryEditModal } from '..';
 import BreakCreateModal from '../TimeEntry/BreakCreateModal.vue';
 import FullCalendarDayHeader from './FullCalendarDayHeader.vue';
@@ -40,7 +40,7 @@ import { Coffee } from '@lucide/vue';
 import type { ActivityPeriod } from './activityTypes';
 import { SLOT_HEIGHT, TIME_AXIS_WIDTH, type DayEvent } from './calendarTypes';
 import { useCalendarGrid } from './useCalendarGrid';
-import { useCalendarNavigation } from './useCalendarNavigation';
+import { useCalendarNavigation, type CalendarView } from './useCalendarNavigation';
 import { useCalendarEvents } from './useCalendarEvents';
 import { useActivityBoxes } from './useActivityBoxes';
 import { useEventDrag } from './useEventDrag';
@@ -60,7 +60,7 @@ import type {
 import type { Dayjs } from 'dayjs';
 
 const emit = defineEmits<{
-    (e: 'dates-change', payload: { start: Dayjs; end: Dayjs }): void;
+    (e: 'dates-change', payload: { start: Dayjs; end: Dayjs; view: CalendarView }): void;
     (e: 'refresh'): void;
 }>();
 
@@ -79,6 +79,7 @@ const props = defineProps<{
     organizationBillableRate: number | null;
     // Local date (YYYY-MM-DD) to open the calendar on, e.g. from a "Fix in calendar" deep link
     initialDate?: string | null;
+    initialView?: CalendarView | null;
 
     createTimeEntry: (
         entry: Omit<TimeEntry, 'id' | 'organization_id' | 'user_id'>
@@ -149,8 +150,9 @@ const {
     scrollToCurrentTime: () => scrollToCurrentTime(),
     // Parse as local midnight in the user's timezone — getLocalizedDayJs would
     // treat the bare date as UTC midnight, landing on the previous local day
-    // for negative UTC offsets
-    initialDate: props.initialDate ? getLocalizedDayJsFromMinutes(props.initialDate, 0) : null,
+    // for negative UTC offsets — and ignore malformed/non-existent dates
+    initialDate: parseLocalDate(props.initialDate),
+    initialView: props.initialView,
 });
 
 const cssBackground = useCssVariable('--color-bg-background');

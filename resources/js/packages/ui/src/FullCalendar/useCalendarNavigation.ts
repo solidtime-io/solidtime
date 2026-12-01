@@ -3,12 +3,15 @@ import type { Dayjs } from 'dayjs';
 import { getLocalizedDayJs, getWeekStartForDate } from '../utils/time';
 import { getDateRangeLabel } from '../utils/dateRange';
 
+export type CalendarView = 'timeGridWeek' | 'timeGridDay';
+
 export function useCalendarNavigation(callbacks: {
-    onDatesChange: (payload: { start: Dayjs; end: Dayjs }) => void;
+    onDatesChange: (payload: { start: Dayjs; end: Dayjs; view: CalendarView }) => void;
     scrollToCurrentTime: () => void;
     initialDate?: Dayjs | null;
+    initialView?: CalendarView | null;
 }) {
-    const activeView = ref('timeGridWeek');
+    const activeView = ref<CalendarView>(callbacks.initialView ?? 'timeGridWeek');
     const currentDate = ref(callbacks.initialDate ?? getLocalizedDayJs());
 
     const viewDays = computed<Dayjs[]>(() => {
@@ -39,7 +42,7 @@ export function useCalendarNavigation(callbacks: {
 
         const start = days[0]!;
         const end = days[days.length - 1]!.add(1, 'day');
-        callbacks.onDatesChange({ start, end });
+        callbacks.onDatesChange({ start, end, view: activeView.value });
     }
 
     function handlePrev() {
@@ -69,7 +72,7 @@ export function useCalendarNavigation(callbacks: {
     }
 
     function handleChangeView(view: string) {
-        activeView.value = view;
+        activeView.value = view === 'timeGridDay' ? 'timeGridDay' : 'timeGridWeek';
         emitDatesChange();
         callbacks.scrollToCurrentTime();
     }

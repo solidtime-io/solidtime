@@ -3,6 +3,7 @@ import AppLayout from '@/Layouts/AppLayout.vue';
 import { useTimeEntriesCalendarQuery } from '@/utils/useTimeEntriesCalendarQuery';
 import { useTimeEntriesMutations } from '@/utils/useTimeEntriesMutations';
 import { computed, ref, onMounted } from 'vue';
+import { useUrlSearchParams } from '@vueuse/core';
 import type { Dayjs } from 'dayjs';
 import { useQueryClient } from '@tanstack/vue-query';
 import {
@@ -13,6 +14,8 @@ import {
 } from '@/packages/api/src';
 import { TimeEntryCalendar } from '@/packages/ui/src';
 import type { ActivityPeriod } from '@/packages/ui/src/FullCalendar/activityTypes';
+import type { CalendarView } from '@/packages/ui/src/FullCalendar/useCalendarNavigation';
+import { getLocalizedDayJs, getWeekStartForDate } from '@/packages/ui/src/utils/time';
 import { isAllowedToPerformPremiumAction } from '@/utils/billing';
 import { useTagsStore } from '@/utils/useTags';
 import { useProjectsQuery } from '@/utils/useProjectsQuery';
@@ -31,8 +34,11 @@ const { organization } = useOrganizationQuery(getCurrentOrganizationId()!);
 const calendarStart = ref<Dayjs | undefined>(undefined);
 const calendarEnd = ref<Dayjs | undefined>(undefined);
 
-// Optional deep link (e.g. "Fix in calendar") that opens the calendar on a specific day
-const initialDate = new URLSearchParams(window.location.search).get('date');
+const urlParams = useUrlSearchParams<Partial<Record<'date' | 'view', string>>>('history');
+
+// Optional deep link (e.g. "Fix in calendar") or reload state for a specific date/view
+const initialDate = urlParams.date;
+const initialView: CalendarView = urlParams.view === 'day' ? 'timeGridDay' : 'timeGridWeek';
 
 // Test-injectable activity periods (for E2E testing).
 // These hooks are no-ops in production — they only take effect when test code
@@ -103,9 +109,19 @@ const { tags } = useTagsQuery();
 
 const queryClient = useQueryClient();
 
-function onDatesChange({ start, end }: { start: Dayjs; end: Dayjs }) {
+function onDatesChange({ start, end, view }: { start: Dayjs; end: Dayjs; view: CalendarView }) {
     calendarStart.value = start;
     calendarEnd.value = end;
+
+    const isCurrentPeriod =
+        view === 'timeGridDay'
+            ? start.isSame(getLocalizedDayJs(), 'day')
+            : start.isSame(getWeekStartForDate(getLocalizedDayJs()), 'day');
+    const nextDate = isCurrentPeriod ? undefined : start.format('YYYY-MM-DD');
+    const nextView = view === 'timeGridDay' ? 'day' : undefined;
+
+    if (urlParams.date !== nextDate) urlParams.date = nextDate;
+    if (urlParams.view !== nextView) urlParams.view = nextView;
 }
 
 function onRefresh() {
@@ -132,6 +148,7 @@ function onRefresh() {
             :currency="getOrganizationCurrencyString()"
             :can-create-project="canCreateProjects()"
             :initial-date="initialDate"
+            :initial-view="initialView"
             :organization-billable-rate="organization?.billable_rate ?? null"
             :create-time-entry="createTimeEntry"
             :update-time-entry="updateTimeEntry"
