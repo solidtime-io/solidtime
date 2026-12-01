@@ -4,7 +4,8 @@
     "type": "module",
     "workspaces": [
         "resources/js/packages/ui",
-        "resources/js/packages/api"
+        "resources/js/packages/api",
+        "resources/js/packages/composables"
     ],
     "scripts": {
         "dev": "vite",
