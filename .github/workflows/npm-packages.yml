@@ -1,0 +1,96 @@
+name: NPM Packages
+
+# Builds and type-checks the shared packages on every PR. On main, publishes
+# each package whose version isn't on npm yet and tags the release.
+on:
+  pull_request:
+    paths:
+      - 'resources/js/packages/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/npm-packages.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'resources/js/packages/**'
+      - '.github/workflows/npm-packages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Dependency order: ui and composables build against api
+  PACKAGES: api ui composables
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.x'
+      - run: npm ci
+      - name: Type-check and build packages
+        run: |
+          for package in $PACKAGES; do
+            dir="resources/js/packages/$package"
+            [ -d "$dir" ] || continue
+            echo "::group::$package"
+            npm run type-check --if-present --prefix "$dir"
+            npm run build --prefix "$dir"
+            echo "::endgroup::"
+          done
+
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: npm-publish
+      cancel-in-progress: false
+    permissions:
+      contents: write # release tags
+      id-token: write # npm trusted publishing and provenance
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          # npm >= 11.5.1 is required for trusted publishing
+          node-version: '24.x'
+          registry-url: 'https://registry.npmjs.org'
+      - run: npm ci
+      - name: Publish new package versions
+        env:
+          # Fallback until trusted publishing is configured for every package
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          for package in $PACKAGES; do
+            dir="resources/js/packages/$package"
+            [ -d "$dir" ] || continue
+            name=$(node -p "require('./$dir/package.json').name")
+            version=$(node -p "require('./$dir/package.json').version")
+
+            # Build every package so later ones can build against it
+            npm run type-check --if-present --prefix "$dir"
+            npm run build --prefix "$dir"
+
+            if existing=$(npm view "$name@$version" version 2>&1); then
+              echo "$name@$version is already published"
+              continue
+            elif ! grep -q E404 <<< "$existing"; then
+              echo "$existing"
+              exit 1
+            fi
+
+            (cd "$dir" && npm publish --provenance --access public)
+
+            tag="$package-v$version"
+            if ! git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+              git tag "$tag"
+              git push origin "refs/tags/$tag"
+            fi
+          done
