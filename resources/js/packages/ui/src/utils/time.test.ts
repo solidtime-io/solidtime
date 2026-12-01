@@ -1,9 +1,12 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
     formatHumanReadableDuration,
     formatMonth,
     formatReportingDuration,
     formatWeekRange,
+    getLocalizedDayJsFromMinutes,
+    getWeekStartForDate,
+    parseLocalDate,
 } from './time';
 
 const seconds = 14 * 3600 + 45 * 60 + 6; // 14h 45m 06s
@@ -69,5 +72,50 @@ describe('formatWeekRange', () => {
 describe('formatMonth', () => {
     test('renders the name of the month that the key covers', () => {
         expect(formatMonth('2001-02')).toBe('February 2001');
+    });
+});
+
+describe('parseLocalDate', () => {
+    afterEach(() => {
+        vi.mocked(window.getTimezoneSetting).mockReturnValue('UTC');
+    });
+
+    test('parses a valid YYYY-MM-DD string in the user timezone', () => {
+        vi.mocked(window.getTimezoneSetting).mockReturnValue('America/New_York');
+
+        const parsed = parseLocalDate('2026-03-18');
+
+        expect(parsed).not.toBeNull();
+        expect(parsed!.format('YYYY-MM-DD HH:mm')).toBe('2026-03-18 00:00');
+    });
+
+    test('returns null for missing, malformed, or impossible dates', () => {
+        expect(parseLocalDate(null)).toBeNull();
+        expect(parseLocalDate('')).toBeNull();
+        expect(parseLocalDate('2026-3-18')).toBeNull();
+        expect(parseLocalDate('not-a-date')).toBeNull();
+        expect(parseLocalDate('2026-03-18T00:00:00Z')).toBeNull();
+        expect(parseLocalDate('2026-02-30')).toBeNull();
+        expect(parseLocalDate('2026-13-01')).toBeNull();
+    });
+});
+
+describe('getWeekStartForDate', () => {
+    afterEach(() => {
+        vi.mocked(window.getWeekStartSetting).mockReturnValue('monday');
+    });
+
+    test('respects monday week start', () => {
+        vi.mocked(window.getWeekStartSetting).mockReturnValue('monday');
+        const date = getLocalizedDayJsFromMinutes('2026-03-18', 0);
+
+        expect(getWeekStartForDate(date).format('YYYY-MM-DD')).toBe('2026-03-16');
+    });
+
+    test('respects sunday week start', () => {
+        vi.mocked(window.getWeekStartSetting).mockReturnValue('sunday');
+        const date = getLocalizedDayJsFromMinutes('2026-03-18', 0);
+
+        expect(getWeekStartForDate(date).format('YYYY-MM-DD')).toBe('2026-03-15');
     });
 });

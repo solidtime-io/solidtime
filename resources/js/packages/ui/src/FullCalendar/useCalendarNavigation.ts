@@ -1,7 +1,6 @@
 import { computed, ref } from 'vue';
 import type { Dayjs } from 'dayjs';
-import { getLocalizedDayJs } from '../utils/time';
-import { getWeekStartDayNumber } from '../utils/settings';
+import { getLocalizedDayJs, getWeekStartForDate } from '../utils/time';
 import { getDateRangeLabel } from '../utils/dateRange';
 
 export function useCalendarNavigation(callbacks: {
@@ -12,10 +11,6 @@ export function useCalendarNavigation(callbacks: {
     const activeView = ref('timeGridWeek');
     const currentDate = ref(callbacks.initialDate ?? getLocalizedDayJs());
 
-    function getFirstDay(): number {
-        return getWeekStartDayNumber();
-    }
-
     const viewDays = computed<Dayjs[]>(() => {
         const numDays = activeView.value === 'timeGridWeek' ? 7 : 1;
 
@@ -23,10 +18,7 @@ export function useCalendarNavigation(callbacks: {
             return [currentDate.value.startOf('day')];
         }
 
-        const firstDay = getFirstDay();
-        const today = currentDate.value.startOf('day');
-        const offset = (today.day() - firstDay + 7) % 7;
-        const weekStart = today.subtract(offset, 'day');
+        const weekStart = getWeekStartForDate(currentDate.value);
 
         const days: Dayjs[] = [];
         for (let i = 0; i < numDays; i++) {

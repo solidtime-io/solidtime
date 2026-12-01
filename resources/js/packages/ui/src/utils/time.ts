@@ -10,7 +10,7 @@ import timezone from 'dayjs/plugin/timezone';
 import weekOfYear from 'dayjs/plugin/weekOfYear';
 import parse from 'parse-duration';
 
-import { getUserTimezone, getWeekStart } from './settings';
+import { getUserTimezone, getWeekStart, getWeekStartDayNumber } from './settings';
 import updateLocale from 'dayjs/plugin/updateLocale';
 import { computed } from 'vue';
 import { formatNumber } from './number';
@@ -190,6 +190,36 @@ export function getLocalizedDayJsFromMinutes(dayStr: string, minutesFromMidnight
 
 export function getLocalizedDateFromTimestamp(timestamp: string) {
     return getLocalizedDayJs(timestamp).format('YYYY-MM-DD');
+}
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Parse a `YYYY-MM-DD` string as local midnight in the user's timezone.
+ * Returns `null` for missing, malformed, or non-existent calendar dates (e.g. `2026-02-30`).
+ */
+export function parseLocalDate(value?: string | null): dayjs.Dayjs | null {
+    if (!value || !ISO_DATE_RE.test(value)) {
+        return null;
+    }
+
+    const parsed = getLocalizedDayJsFromMinutes(value, 0);
+    if (!parsed.isValid() || parsed.format('YYYY-MM-DD') !== value) {
+        return null;
+    }
+
+    return parsed;
+}
+
+/**
+ * Return the start of the week containing `date` based on the user's week-start setting.
+ */
+export function getWeekStartForDate(date: dayjs.Dayjs): dayjs.Dayjs {
+    const firstDay = getWeekStartDayNumber();
+    const day = date.startOf('day');
+    const offset = (day.day() - firstDay + 7) % 7;
+
+    return day.subtract(offset, 'day');
 }
 
 /**

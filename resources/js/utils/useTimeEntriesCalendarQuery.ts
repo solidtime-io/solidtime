@@ -3,8 +3,11 @@ import { api, type TimeEntryResponse, type TimeEntry } from '@/packages/api/src'
 import { getCurrentMembershipId, getCurrentOrganizationId } from '@/utils/useUser';
 import { computed, type Ref } from 'vue';
 import type { Dayjs } from 'dayjs';
-import { getDayJsInstance, localDateToUtc } from '@/packages/ui/src/utils/time';
-import { getWeekStartDayNumber } from '@/packages/ui/src/utils/settings';
+import {
+    getLocalizedDayJs,
+    getWeekStartForDate,
+    localDateToUtc,
+} from '@/packages/ui/src/utils/time';
 
 /**
  * Calculate expanded date range to include previous and next periods with timezone transformations.
@@ -32,13 +35,7 @@ export function getExpandedCalendarDateRange(
  * Matches FullCalendar's timeGridWeek initial view.
  */
 export function getInitialWeekRange(): { start: Dayjs; end: Dayjs } {
-    const dayjs = getDayJsInstance();
-    const firstDay = getWeekStartDayNumber();
-
-    const now = dayjs();
-    const currentDayOfWeek = now.day();
-    const daysFromWeekStart = (currentDayOfWeek - firstDay + 7) % 7;
-    const start = now.subtract(daysFromWeekStart, 'day').startOf('day');
+    const start = getWeekStartForDate(getLocalizedDayJs());
     const end = start.add(7, 'day');
 
     return { start, end };
