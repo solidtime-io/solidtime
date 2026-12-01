@@ -1,0 +1,57 @@
+{
+    "name": "@solidtime/composables",
+    "version": "0.0.1",
+    "description": "Vue composables shared by the solidtime web app, desktop app and browser extension",
+    "main": "./dist/solidtime-composables.umd.cjs",
+    "module": "./dist/solidtime-composables.js",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/solidtime-io/solidtime.git",
+        "directory": "resources/js/packages/composables"
+    },
+    "types": "./dist/packages/composables/src/index.d.ts",
+    "exports": {
+        ".": {
+            "import": {
+                "types": "./dist/packages/composables/src/index.d.ts",
+                "default": "./dist/solidtime-composables.js"
+            },
+            "require": {
+                "types": "./dist/packages/composables/src/index.d.ts",
+                "default": "./dist/solidtime-composables.umd.cjs"
+            }
+        }
+    },
+    "scripts": {
+        "build": "vite build && vue-tsc --emitDeclarationOnly",
+        "watch": "vite build --watch",
+        "types": "vue-tsc --noEmit"
+    },
+    "files": [
+        "dist"
+    ],
+    "keywords": [
+        "solidtime",
+        "timetracker",
+        "timetracking",
+        "vue",
+        "composables"
+    ],
+    "type": "module",
+    "author": "solidtime",
+    "license": "AGPL-3.0",
+    "devDependencies": {
+        "vite-plugin-dts": "^4.5.4"
+    },
+    "peerDependencies": {
+        "@solidtime/api": "^0.0.8",
+        "@tanstack/vue-query": "^5.0.0",
+        "@vueuse/core": "^12.5.0 || ^14.0.0",
+        "axios": "^1.6.4",
+        "dayjs": "^1.11.13",
+        "typescript": "^5.5.4",
+        "vite": "^5.4.1 || ^6.0.0 || ^7.0.0",
+        "vue": "^3.5.0",
+        "vue-tsc": "^2.2.0 || ^3.0.0"
+    }
+}
