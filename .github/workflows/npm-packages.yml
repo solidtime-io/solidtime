@@ -1,7 +1,7 @@
 name: NPM Packages
 
 # Builds and type-checks the shared packages on every PR. On main, publishes
-# each package whose version isn't on npm yet and tags the release.
+# each package whose version isn't on npm yet.
 on:
   pull_request:
     paths:
@@ -56,10 +56,12 @@ jobs:
       group: npm-publish
       cancel-in-progress: false
     permissions:
-      contents: write # release tags
+      contents: read
       id-token: write # npm trusted publishing and provenance
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           # npm >= 11.5.1 is required for trusted publishing
@@ -90,10 +92,4 @@ jobs:
             fi
 
             (cd "$dir" && npm publish --provenance --access public)
-
-            tag="$package-v$version"
-            if ! git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
-              git tag "$tag"
-              git push origin "refs/tags/$tag"
-            fi
           done
