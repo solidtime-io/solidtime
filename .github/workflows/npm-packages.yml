@@ -49,6 +49,9 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Restricted to main in the repo settings, which a branch can't override
+    # by editing this file. npm's trusted publisher config requires it too.
+    environment: npm
     concurrency:
       group: npm-publish
       cancel-in-progress: false
