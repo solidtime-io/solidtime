@@ -40,9 +40,6 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
       - run: npm ci
       - name: Publish new package versions
-        env:
-          # Fallback until trusted publishing is configured for every package
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           for package in $PACKAGES; do
             dir="resources/js/packages/$package"
