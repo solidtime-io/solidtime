@@ -12,6 +12,7 @@
     },
     "scripts": {
         "build": "vite build",
+        "type-check": "tsc --noEmit",
         "watch": "vite build --watch",
         "test": "echo \"Error: no test specified\" && exit 1"
     },

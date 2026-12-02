@@ -1,0 +1,66 @@
+name: NPM Packages
+
+# Publishes each shared package whose version isn't on npm yet. npm's trusted
+# publisher config points at this file, so keep unrelated changes out of it.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'resources/js/packages/**'
+      - '.github/workflows/npm-packages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Restricted to main in the repo settings, which a branch can't override
+    # by editing this file. npm's trusted publisher config requires it too.
+    environment: npm
+    concurrency:
+      group: npm-publish
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing and provenance
+    env:
+      # Dependency order: ui and composables build against api
+      PACKAGES: api ui composables
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          # npm >= 11.5.1 is required for trusted publishing
+          node-version: '24.x'
+          registry-url: 'https://registry.npmjs.org'
+      - run: npm ci
+      - name: Publish new package versions
+        env:
+          # Fallback until trusted publishing is configured for every package
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          for package in $PACKAGES; do
+            dir="resources/js/packages/$package"
+            [ -d "$dir" ] || continue
+            name=$(node -p "require('./$dir/package.json').name")
+            version=$(node -p "require('./$dir/package.json').version")
+
+            # Build every package so later ones can build against it
+            npm run type-check --if-present --prefix "$dir"
+            npm run build --prefix "$dir"
+
+            if existing=$(npm view "$name@$version" version 2>&1); then
+              echo "$name@$version is already published"
+              continue
+            elif ! grep -q E404 <<< "$existing"; then
+              echo "$existing"
+              exit 1
+            fi
+
+            (cd "$dir" && npm publish --provenance --access public)
+          done

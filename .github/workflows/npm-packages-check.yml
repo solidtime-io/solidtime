@@ -1,0 +1,37 @@
+name: NPM Packages Check
+
+# Type-checks and builds the shared packages on every PR that touches them.
+on:
+  pull_request:
+    paths:
+      - 'resources/js/packages/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/npm-packages-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Dependency order: ui and composables build against api
+      PACKAGES: api ui composables
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.x'
+      - run: npm ci
+      - name: Type-check and build packages
+        run: |
+          for package in $PACKAGES; do
+            dir="resources/js/packages/$package"
+            [ -d "$dir" ] || continue
+            echo "::group::$package"
+            npm run type-check --if-present --prefix "$dir"
+            npm run build --prefix "$dir"
+            echo "::endgroup::"
+          done
