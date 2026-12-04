@@ -1,4 +1,4 @@
-import { makeApi, Zodios, type ZodiosOptions } from '@zodios/core';
+import { makeEndpoint, Zodios, type ZodiosInstance, type ZodiosOptions } from '@zodios/core';
 import { z } from 'zod';
 
 const ApiTokenResource = z
@@ -908,3882 +908,3762 @@ export const schemas = {
     PersonalMembershipResource,
 };
 
-const endpoints = makeApi([
-    {
-        method: 'get',
-        path: '/v1/countries',
-        alias: 'getCountries',
-        requestFormat: 'json',
-        response: z.array(z.object({ code: z.string(), name: z.string() }).passthrough()),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/currencies',
-        alias: 'getCurrencies',
-        requestFormat: 'json',
-        response: z.array(
-            z.object({ code: z.string(), name: z.string(), symbol: z.string() }).passthrough()
-        ),
-    },
-    {
-        method: 'get',
-        path: '/v1/time-zones',
-        alias: 'getTimezones',
-        requestFormat: 'json',
-        response: z.array(z.object({ key: z.string() }).passthrough()),
-    },
-    {
-        method: 'post',
-        path: '/v1/organizations',
-        alias: 'createOrganization',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: z.object({ name: z.string().max(255) }).passthrough(),
-            },
-        ],
-        response: z.object({ data: OrganizationResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization',
-        alias: 'getOrganization',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: OrganizationResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'put',
-        path: '/v1/organizations/:organization',
-        alias: 'updateOrganization',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: OrganizationUpdateRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: OrganizationResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'delete',
-        path: '/v1/organizations/:organization',
-        alias: 'deleteOrganization',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: DestroyWithPasswordRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.void(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/charts/daily-tracked-hours',
-        alias: 'dailyTrackedHours',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.array(z.object({ date: z.string(), duration: z.number().int() }).passthrough()),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/charts/last-seven-days',
-        alias: 'lastSevenDays',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.array(
-            z
+const endpoint0 = makeEndpoint({
+    method: 'get',
+    path: '/v1/countries',
+    alias: 'getCountries',
+    requestFormat: 'json',
+    response: z.array(z.object({ code: z.string(), name: z.string() }).passthrough()),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint1 = makeEndpoint({
+    method: 'get',
+    path: '/v1/currencies',
+    alias: 'getCurrencies',
+    requestFormat: 'json',
+    response: z.array(
+        z.object({ code: z.string(), name: z.string(), symbol: z.string() }).passthrough()
+    ),
+});
+
+const endpoint2 = makeEndpoint({
+    method: 'get',
+    path: '/v1/time-zones',
+    alias: 'getTimezones',
+    requestFormat: 'json',
+    response: z.array(z.object({ key: z.string() }).passthrough()),
+});
+
+const endpoint3 = makeEndpoint({
+    method: 'post',
+    path: '/v1/organizations',
+    alias: 'createOrganization',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: z.object({ name: z.string().max(255) }).passthrough(),
+        },
+    ],
+    response: z.object({ data: OrganizationResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint4 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization',
+    alias: 'getOrganization',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: OrganizationResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint5 = makeEndpoint({
+    method: 'put',
+    path: '/v1/organizations/:organization',
+    alias: 'updateOrganization',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: OrganizationUpdateRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: OrganizationResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint6 = makeEndpoint({
+    method: 'delete',
+    path: '/v1/organizations/:organization',
+    alias: 'deleteOrganization',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: DestroyWithPasswordRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.void(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint7 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/charts/daily-tracked-hours',
+    alias: 'dailyTrackedHours',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.array(z.object({ date: z.string(), duration: z.number().int() }).passthrough()),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint8 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/charts/last-seven-days',
+    alias: 'lastSevenDays',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.array(
+        z
+            .object({
+                date: z.string(),
+                duration: z.number().int(),
+                history: z.array(z.number().int()),
+            })
+            .passthrough()
+    ),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint9 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/charts/latest-tasks',
+    alias: 'latestTasks',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.array(
+        z
+            .object({
+                task_id: z.string(),
+                name: z.string(),
+                description: z.union([z.string(), z.null()]),
+                status: z.boolean(),
+                time_entry_id: z.union([z.string(), z.null()]),
+            })
+            .passthrough()
+    ),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint10 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/charts/latest-team-activity',
+    alias: 'latestTeamActivity',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.array(
+        z
+            .object({
+                member_id: z.string(),
+                name: z.string(),
+                description: z.union([z.string(), z.null()]),
+                time_entry_id: z.string(),
+                task_id: z.union([z.string(), z.null()]),
+                status: z.boolean(),
+            })
+            .passthrough()
+    ),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint11 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/charts/total-weekly-billable-amount',
+    alias: 'totalWeeklyBillableAmount',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ value: z.number().int(), currency: z.string() }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint12 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/charts/total-weekly-billable-time',
+    alias: 'totalWeeklyBillableTime',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.number().int(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint13 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/charts/total-weekly-time',
+    alias: 'totalWeeklyTime',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.number().int(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint14 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/charts/weekly-history',
+    alias: 'weeklyHistory',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.array(z.object({ date: z.string(), duration: z.number().int() }).passthrough()),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint15 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/charts/weekly-project-overview',
+    alias: 'weeklyProjectOverview',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.array(
+        z.object({ value: z.number().int(), name: z.string(), color: z.string() }).passthrough()
+    ),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint16 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/clients',
+    alias: 'getClients',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'page',
+            type: 'Query',
+            schema: z.number().int().gte(1).lte(2147483647).optional(),
+        },
+        {
+            name: 'archived',
+            type: 'Query',
+            schema: z.enum(['true', 'false', 'all']).optional(),
+        },
+    ],
+    response: z
+        .object({
+            data: z.array(ClientResource),
+            links: z
                 .object({
-                    date: z.string(),
-                    duration: z.number().int(),
-                    history: z.array(z.number().int()),
+                    first: z.union([z.string(), z.null()]),
+                    last: z.union([z.string(), z.null()]),
+                    prev: z.union([z.string(), z.null()]),
+                    next: z.union([z.string(), z.null()]),
                 })
-                .passthrough()
-        ),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/charts/latest-tasks',
-        alias: 'latestTasks',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.array(
-            z
+                .passthrough(),
+            meta: z
                 .object({
-                    task_id: z.string(),
-                    name: z.string(),
-                    description: z.union([z.string(), z.null()]),
-                    status: z.boolean(),
-                    time_entry_id: z.union([z.string(), z.null()]),
+                    current_page: z.number().int(),
+                    from: z.union([z.number(), z.null()]),
+                    last_page: z.number().int(),
+                    links: z.array(
+                        z
+                            .object({
+                                url: z.union([z.string(), z.null()]),
+                                label: z.string(),
+                                active: z.boolean(),
+                            })
+                            .passthrough()
+                    ),
+                    path: z.union([z.string(), z.null()]),
+                    per_page: z.number().int(),
+                    to: z.union([z.number(), z.null()]),
+                    total: z.number().int(),
                 })
-                .passthrough()
-        ),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/charts/latest-team-activity',
-        alias: 'latestTeamActivity',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.array(
-            z
+                .passthrough(),
+        })
+        .passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint17 = makeEndpoint({
+    method: 'post',
+    path: '/v1/organizations/:organization/clients',
+    alias: 'createClient',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: z.object({ name: z.string().min(1).max(255) }).passthrough(),
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: ClientResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint18 = makeEndpoint({
+    method: 'put',
+    path: '/v1/organizations/:organization/clients/:client',
+    alias: 'updateClient',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: ClientUpdateRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'client',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: ClientResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint19 = makeEndpoint({
+    method: 'delete',
+    path: '/v1/organizations/:organization/clients/:client',
+    alias: 'deleteClient',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'client',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.void(),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint20 = makeEndpoint({
+    method: 'post',
+    path: '/v1/organizations/:organization/export',
+    alias: 'exportOrganization',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ success: z.boolean(), download_url: z.string() }).passthrough(),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint21 = makeEndpoint({
+    method: 'post',
+    path: '/v1/organizations/:organization/import',
+    alias: 'importData',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: ImportRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z
+        .object({
+            report: z
                 .object({
-                    member_id: z.string(),
-                    name: z.string(),
-                    description: z.union([z.string(), z.null()]),
-                    time_entry_id: z.string(),
-                    task_id: z.union([z.string(), z.null()]),
-                    status: z.boolean(),
+                    clients: z.object({ created: z.number().int() }).passthrough(),
+                    projects: z.object({ created: z.number().int() }).passthrough(),
+                    tasks: z.object({ created: z.number().int() }).passthrough(),
+                    time_entries: z.object({ created: z.number().int() }).passthrough(),
+                    tags: z.object({ created: z.number().int() }).passthrough(),
+                    users: z.object({ created: z.number().int() }).passthrough(),
                 })
-                .passthrough()
-        ),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/charts/total-weekly-billable-amount',
-        alias: 'totalWeeklyBillableAmount',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ value: z.number().int(), currency: z.string() }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/charts/total-weekly-billable-time',
-        alias: 'totalWeeklyBillableTime',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.number().int(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/charts/total-weekly-time',
-        alias: 'totalWeeklyTime',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.number().int(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/charts/weekly-history',
-        alias: 'weeklyHistory',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.array(z.object({ date: z.string(), duration: z.number().int() }).passthrough()),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/charts/weekly-project-overview',
-        alias: 'weeklyProjectOverview',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.array(
-            z.object({ value: z.number().int(), name: z.string(), color: z.string() }).passthrough()
-        ),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/clients',
-        alias: 'getClients',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'page',
-                type: 'Query',
-                schema: z.number().int().gte(1).lte(2147483647).optional(),
-            },
-            {
-                name: 'archived',
-                type: 'Query',
-                schema: z.enum(['true', 'false', 'all']).optional(),
-            },
-        ],
-        response: z
-            .object({
-                data: z.array(ClientResource),
-                links: z
-                    .object({
-                        first: z.union([z.string(), z.null()]),
-                        last: z.union([z.string(), z.null()]),
-                        prev: z.union([z.string(), z.null()]),
-                        next: z.union([z.string(), z.null()]),
-                    })
-                    .passthrough(),
-                meta: z
-                    .object({
-                        current_page: z.number().int(),
-                        from: z.union([z.number(), z.null()]),
-                        last_page: z.number().int(),
-                        links: z.array(
-                            z
-                                .object({
-                                    url: z.union([z.string(), z.null()]),
-                                    label: z.string(),
-                                    active: z.boolean(),
-                                })
-                                .passthrough()
-                        ),
-                        path: z.union([z.string(), z.null()]),
-                        per_page: z.number().int(),
-                        to: z.union([z.number(), z.null()]),
-                        total: z.number().int(),
-                    })
-                    .passthrough(),
-            })
-            .passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/organizations/:organization/clients',
-        alias: 'createClient',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: z.object({ name: z.string().min(1).max(255) }).passthrough(),
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: ClientResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'put',
-        path: '/v1/organizations/:organization/clients/:client',
-        alias: 'updateClient',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: ClientUpdateRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'client',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: ClientResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'delete',
-        path: '/v1/organizations/:organization/clients/:client',
-        alias: 'deleteClient',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'client',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.void(),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/organizations/:organization/export',
-        alias: 'exportOrganization',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ success: z.boolean(), download_url: z.string() }).passthrough(),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/organizations/:organization/import',
-        alias: 'importData',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: ImportRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z
-            .object({
-                report: z
-                    .object({
-                        clients: z.object({ created: z.number().int() }).passthrough(),
-                        projects: z.object({ created: z.number().int() }).passthrough(),
-                        tasks: z.object({ created: z.number().int() }).passthrough(),
-                        time_entries: z.object({ created: z.number().int() }).passthrough(),
-                        tags: z.object({ created: z.number().int() }).passthrough(),
-                        users: z.object({ created: z.number().int() }).passthrough(),
-                    })
-                    .passthrough(),
-            })
-            .passthrough(),
-        errors: [
-            {
-                status: 400,
-                schema: z.union([
-                    z.object({ message: z.string() }).passthrough(),
-                    z.object({ message: z.literal('Invalid base64 encoded data') }).passthrough(),
-                ]),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/importers',
-        alias: 'getImporters',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z
-            .object({
-                data: z.array(
-                    z
-                        .object({ key: z.string(), name: z.string(), description: z.string() })
-                        .passthrough()
-                ),
-            })
-            .passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/invitations',
-        alias: 'getInvitations',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'page',
-                type: 'Query',
-                schema: z.number().int().gte(1).lte(2147483647).optional(),
-            },
-        ],
-        response: z
-            .object({
-                data: z.array(InvitationResource),
-                links: z
-                    .object({
-                        first: z.union([z.string(), z.null()]),
-                        last: z.union([z.string(), z.null()]),
-                        prev: z.union([z.string(), z.null()]),
-                        next: z.union([z.string(), z.null()]),
-                    })
-                    .passthrough(),
-                meta: z
-                    .object({
-                        current_page: z.number().int(),
-                        from: z.union([z.number(), z.null()]),
-                        last_page: z.number().int(),
-                        links: z.array(
-                            z
-                                .object({
-                                    url: z.union([z.string(), z.null()]),
-                                    label: z.string(),
-                                    active: z.boolean(),
-                                })
-                                .passthrough()
-                        ),
-                        path: z.union([z.string(), z.null()]),
-                        per_page: z.number().int(),
-                        to: z.union([z.number(), z.null()]),
-                        total: z.number().int(),
-                    })
-                    .passthrough(),
-            })
-            .passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/organizations/:organization/invitations',
-        alias: 'invite',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: InvitationStoreRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.void(),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'delete',
-        path: '/v1/organizations/:organization/invitations/:invitation',
-        alias: 'removeInvitation',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'invitation',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.void(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/organizations/:organization/invitations/:invitation/resend',
-        alias: 'resendInvitationEmail',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'invitation',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.void(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/invoice-settings',
-        alias: 'getInvoiceSettings',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: InvoiceSettingResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'put',
-        path: '/v1/organizations/:organization/invoice-settings',
-        alias: 'updateInvoiceSettings',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: InvoiceSettingUpdateRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: InvoiceSettingResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/invoice-recipients',
-        alias: 'getInvoiceRecipients',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: InvoiceRecipientCollection }).passthrough(),
-    },
-    {
-        method: 'post',
-        path: '/v1/organizations/:organization/invoice-recipients',
-        alias: 'createInvoiceRecipient',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: InvoiceRecipientRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: InvoiceRecipientResource }).passthrough(),
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/invoice-recipients/:invoiceRecipient',
-        alias: 'getInvoiceRecipient',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'invoiceRecipient',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: InvoiceRecipientResource }).passthrough(),
-    },
-    {
-        method: 'put',
-        path: '/v1/organizations/:organization/invoice-recipients/:invoiceRecipient',
-        alias: 'updateInvoiceRecipient',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: InvoiceRecipientRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'invoiceRecipient',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: InvoiceRecipientResource }).passthrough(),
-    },
-    {
-        method: 'post',
-        path: '/v1/organizations/:organization/invoice-recipients/:invoiceRecipient/duplicate',
-        alias: 'duplicateInvoiceRecipient',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: InvoiceRecipientRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'invoiceRecipient',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: InvoiceRecipientResource }).passthrough(),
-    },
-    {
-        method: 'delete',
-        path: '/v1/organizations/:organization/invoice-recipients/:invoiceRecipient',
-        alias: 'deleteInvoiceRecipient',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'invoiceRecipient',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.void(),
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/invoices',
-        alias: 'getInvoices',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'page',
-                type: 'Query',
-                schema: z.number().int().gte(1).lte(2147483647).optional(),
-            },
-            {
-                name: 'status',
-                type: 'Query',
-                schema: InvoiceStatus.optional(),
-            },
-        ],
-        response: z.object({ data: InvoiceCollection }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/organizations/:organization/invoices',
-        alias: 'createInvoice',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: InvoiceStoreRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: DetailedInvoiceResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/organizations/:organization/invoices/:invoice/copy',
-        alias: 'copyInvoice',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: z.object({ reference: z.string() }).passthrough(),
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'invoice',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: DetailedInvoiceResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/invoices/:invoice',
-        alias: 'getInvoice',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'invoice',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: DetailedInvoiceResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'put',
-        path: '/v1/organizations/:organization/invoices/:invoice',
-        alias: 'updateInvoice',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: InvoiceUpdateRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'invoice',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: DetailedInvoiceResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'delete',
-        path: '/v1/organizations/:organization/invoices/:invoice',
-        alias: 'deleteInvoice',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'invoice',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.void(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/organizations/:organization/invoices/:invoice/download',
-        alias: 'downloadInvoice',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: z.object({ with_e_invoice: z.boolean() }).passthrough(),
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'invoice',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ download_link: z.string() }).passthrough(),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/organizations/:organization/invoices/:invoice/download-e-invoice',
-        alias: 'downloadEInvoice',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'invoice',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ download_link: z.string() }).passthrough(),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/organizations/:organization/member/:member/merge-into',
-        alias: 'mergeMember',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: z.object({ member_id: z.string() }).partial().passthrough(),
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'member',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.void(),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/members',
-        alias: 'getMembers',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'page',
-                type: 'Query',
-                schema: z.number().int().gte(1).lte(2147483647).optional(),
-            },
-        ],
-        response: z
-            .object({
-                data: z.array(MemberResource),
-                links: z
-                    .object({
-                        first: z.union([z.string(), z.null()]),
-                        last: z.union([z.string(), z.null()]),
-                        prev: z.union([z.string(), z.null()]),
-                        next: z.union([z.string(), z.null()]),
-                    })
-                    .passthrough(),
-                meta: z
-                    .object({
-                        current_page: z.number().int(),
-                        from: z.union([z.number(), z.null()]),
-                        last_page: z.number().int(),
-                        links: z.array(
-                            z
-                                .object({
-                                    url: z.union([z.string(), z.null()]),
-                                    label: z.string(),
-                                    active: z.boolean(),
-                                })
-                                .passthrough()
-                        ),
-                        path: z.union([z.string(), z.null()]),
-                        per_page: z.number().int(),
-                        to: z.union([z.number(), z.null()]),
-                        total: z.number().int(),
-                    })
-                    .passthrough(),
-            })
-            .passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'put',
-        path: '/v1/organizations/:organization/members/:member',
-        alias: 'updateMember',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: MemberUpdateRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'member',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: MemberResource }).passthrough(),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'delete',
-        path: '/v1/organizations/:organization/members/:member',
-        alias: 'removeMember',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'member',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'delete_related',
-                type: 'Query',
-                schema: z.enum(['true', 'false']).optional(),
-            },
-        ],
-        response: z.void(),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/organizations/:organization/members/:member/invite-placeholder',
-        alias: 'invitePlaceholder',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'member',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.void(),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/organizations/:organization/members/:member/make-placeholder',
-        alias: 'makePlaceholder',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'member',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.void(),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'put',
-        path: '/v1/organizations/:organization/project-members/:projectMember',
-        alias: 'updateProjectMember',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: ProjectMemberUpdateRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'projectMember',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: ProjectMemberResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'delete',
-        path: '/v1/organizations/:organization/project-members/:projectMember',
-        alias: 'deleteProjectMember',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'projectMember',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.void(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/projects',
-        alias: 'getProjects',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'page',
-                type: 'Query',
-                schema: z.number().int().gte(1).lte(2147483647).optional(),
-            },
-            {
-                name: 'archived',
-                type: 'Query',
-                schema: z.enum(['true', 'false', 'all']).optional(),
-            },
-        ],
-        response: z
-            .object({
-                data: z.array(ProjectResource),
-                links: z
-                    .object({
-                        first: z.union([z.string(), z.null()]),
-                        last: z.union([z.string(), z.null()]),
-                        prev: z.union([z.string(), z.null()]),
-                        next: z.union([z.string(), z.null()]),
-                    })
-                    .passthrough(),
-                meta: z
-                    .object({
-                        current_page: z.number().int(),
-                        from: z.union([z.number(), z.null()]),
-                        last_page: z.number().int(),
-                        links: z.array(
-                            z
-                                .object({
-                                    url: z.union([z.string(), z.null()]),
-                                    label: z.string(),
-                                    active: z.boolean(),
-                                })
-                                .passthrough()
-                        ),
-                        path: z.union([z.string(), z.null()]),
-                        per_page: z.number().int(),
-                        to: z.union([z.number(), z.null()]),
-                        total: z.number().int(),
-                    })
-                    .passthrough(),
-            })
-            .passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/organizations/:organization/projects',
-        alias: 'createProject',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: ProjectStoreRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: ProjectResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/projects/:project',
-        alias: 'getProject',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'project',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: ProjectResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'put',
-        path: '/v1/organizations/:organization/projects/:project',
-        alias: 'updateProject',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: ProjectUpdateRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'project',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: ProjectResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'delete',
-        path: '/v1/organizations/:organization/projects/:project',
-        alias: 'deleteProject',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'project',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.void(),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/projects/:project/project-members',
-        alias: 'getProjectMembers',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'project',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'page',
-                type: 'Query',
-                schema: z.number().int().gte(1).lte(2147483647).optional(),
-            },
-        ],
-        response: z
-            .object({
-                data: z.array(ProjectMemberResource),
-                links: z
-                    .object({
-                        first: z.union([z.string(), z.null()]),
-                        last: z.union([z.string(), z.null()]),
-                        prev: z.union([z.string(), z.null()]),
-                        next: z.union([z.string(), z.null()]),
-                    })
-                    .passthrough(),
-                meta: z
-                    .object({
-                        current_page: z.number().int(),
-                        from: z.union([z.number(), z.null()]),
-                        last_page: z.number().int(),
-                        links: z.array(
-                            z
-                                .object({
-                                    url: z.union([z.string(), z.null()]),
-                                    label: z.string(),
-                                    active: z.boolean(),
-                                })
-                                .passthrough()
-                        ),
-                        path: z.union([z.string(), z.null()]),
-                        per_page: z.number().int(),
-                        to: z.union([z.number(), z.null()]),
-                        total: z.number().int(),
-                    })
-                    .passthrough(),
-            })
-            .passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/organizations/:organization/projects/:project/project-members',
-        alias: 'createProjectMember',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: ProjectMemberStoreRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'project',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: ProjectMemberResource }).passthrough(),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/goals',
-        alias: 'getGoals',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'type',
-                type: 'Query',
-                schema: z.union([GoalType, z.null()]).optional(),
-            },
-            {
-                name: 'archived',
-                type: 'Query',
-                schema: z.union([z.enum(['true', 'false', 'all']), z.null()]).optional(),
-            },
-            {
-                name: 'page',
-                type: 'Query',
-                schema: z.number().int().gte(1).lte(2147483647).optional(),
-            },
-        ],
-        response: z
-            .object({
-                data: z.array(GoalResource),
-                links: z
-                    .object({
-                        first: z.union([z.string(), z.null()]),
-                        last: z.union([z.string(), z.null()]),
-                        prev: z.union([z.string(), z.null()]),
-                        next: z.union([z.string(), z.null()]),
-                    })
-                    .passthrough(),
-                meta: z
-                    .object({
-                        current_page: z.number().int(),
-                        from: z.union([z.number(), z.null()]),
-                        last_page: z.number().int(),
-                        links: z.array(
-                            z
-                                .object({
-                                    url: z.union([z.string(), z.null()]),
-                                    label: z.string(),
-                                    active: z.boolean(),
-                                })
-                                .passthrough()
-                        ),
-                        path: z.union([z.string(), z.null()]),
-                        per_page: z.number().int(),
-                        to: z.union([z.number(), z.null()]),
-                        total: z.number().int(),
-                    })
-                    .passthrough(),
-            })
-            .passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/organizations/:organization/goals',
-        alias: 'createGoal',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: GoalStoreRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: GoalResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/goals/:goal',
-        alias: 'getGoal',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'goal',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: GoalResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'put',
-        path: '/v1/organizations/:organization/goals/:goal',
-        alias: 'updateGoal',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: GoalUpdateRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'goal',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: GoalResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'delete',
-        path: '/v1/organizations/:organization/goals/:goal',
-        alias: 'deleteGoal',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'goal',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.void(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/reports',
-        alias: 'getReports',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'page',
-                type: 'Query',
-                schema: z.number().int().gte(1).lte(2147483647).optional(),
-            },
-        ],
-        response: z
-            .object({
-                data: z.array(ReportResource),
-                links: z
-                    .object({
-                        first: z.union([z.string(), z.null()]),
-                        last: z.union([z.string(), z.null()]),
-                        prev: z.union([z.string(), z.null()]),
-                        next: z.union([z.string(), z.null()]),
-                    })
-                    .passthrough(),
-                meta: z
-                    .object({
-                        current_page: z.number().int(),
-                        from: z.union([z.number(), z.null()]),
-                        last_page: z.number().int(),
-                        links: z.array(
-                            z
-                                .object({
-                                    url: z.union([z.string(), z.null()]),
-                                    label: z.string(),
-                                    active: z.boolean(),
-                                })
-                                .passthrough()
-                        ),
-                        path: z.union([z.string(), z.null()]),
-                        per_page: z.number().int(),
-                        to: z.union([z.number(), z.null()]),
-                        total: z.number().int(),
-                    })
-                    .passthrough(),
-            })
-            .passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/organizations/:organization/reports',
-        alias: 'createReport',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: ReportStoreRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: DetailedReportResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/reports/:report',
-        alias: 'getReport',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'report',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: DetailedReportResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'put',
-        path: '/v1/organizations/:organization/reports/:report',
-        alias: 'updateReport',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: ReportUpdateRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'report',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: DetailedReportResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'delete',
-        path: '/v1/organizations/:organization/reports/:report',
-        alias: 'deleteReport',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'report',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.void(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/tags',
-        alias: 'getTags',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'page',
-                type: 'Query',
-                schema: z.number().int().gte(1).lte(2147483647).optional(),
-            },
-        ],
-        response: z
-            .object({
-                data: z.array(TagResource),
-                links: z
-                    .object({
-                        first: z.union([z.string(), z.null()]),
-                        last: z.union([z.string(), z.null()]),
-                        prev: z.union([z.string(), z.null()]),
-                        next: z.union([z.string(), z.null()]),
-                    })
-                    .passthrough(),
-                meta: z
-                    .object({
-                        current_page: z.number().int(),
-                        from: z.union([z.number(), z.null()]),
-                        last_page: z.number().int(),
-                        links: z.array(
-                            z
-                                .object({
-                                    url: z.union([z.string(), z.null()]),
-                                    label: z.string(),
-                                    active: z.boolean(),
-                                })
-                                .passthrough()
-                        ),
-                        path: z.union([z.string(), z.null()]),
-                        per_page: z.number().int(),
-                        to: z.union([z.number(), z.null()]),
-                        total: z.number().int(),
-                    })
-                    .passthrough(),
-            })
-            .passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/organizations/:organization/tags',
-        alias: 'createTag',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: z.object({ name: z.string().min(1).max(255) }).passthrough(),
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: TagResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'put',
-        path: '/v1/organizations/:organization/tags/:tag',
-        alias: 'updateTag',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: z.object({ name: z.string().min(1).max(255) }).passthrough(),
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'tag',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: TagResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'delete',
-        path: '/v1/organizations/:organization/tags/:tag',
-        alias: 'deleteTag',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'tag',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.void(),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/tasks',
-        alias: 'getTasks',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'page',
-                type: 'Query',
-                schema: z.number().int().gte(1).lte(2147483647).optional(),
-            },
-            {
-                name: 'project_id',
-                type: 'Query',
-                schema: z.string().optional(),
-            },
-            {
-                name: 'done',
-                type: 'Query',
-                schema: z.enum(['true', 'false', 'all']).optional(),
-            },
-        ],
-        response: z
-            .object({
-                data: z.array(TaskResource),
-                links: z
-                    .object({
-                        first: z.union([z.string(), z.null()]),
-                        last: z.union([z.string(), z.null()]),
-                        prev: z.union([z.string(), z.null()]),
-                        next: z.union([z.string(), z.null()]),
-                    })
-                    .passthrough(),
-                meta: z
-                    .object({
-                        current_page: z.number().int(),
-                        from: z.union([z.number(), z.null()]),
-                        last_page: z.number().int(),
-                        links: z.array(
-                            z
-                                .object({
-                                    url: z.union([z.string(), z.null()]),
-                                    label: z.string(),
-                                    active: z.boolean(),
-                                })
-                                .passthrough()
-                        ),
-                        path: z.union([z.string(), z.null()]),
-                        per_page: z.number().int(),
-                        to: z.union([z.number(), z.null()]),
-                        total: z.number().int(),
-                    })
-                    .passthrough(),
-            })
-            .passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/organizations/:organization/tasks',
-        alias: 'createTask',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: TaskStoreRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: TaskResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'put',
-        path: '/v1/organizations/:organization/tasks/:task',
-        alias: 'updateTask',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: TaskUpdateRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'task',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: TaskResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'delete',
-        path: '/v1/organizations/:organization/tasks/:task',
-        alias: 'deleteTask',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'task',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.void(),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/time-entries',
-        alias: 'getTimeEntries',
-        description: `If you only need time entries for a specific user, you can filter by &#x60;user_id&#x60;.
+                .passthrough(),
+        })
+        .passthrough(),
+    errors: [
+        {
+            status: 400,
+            schema: z.union([
+                z.object({ message: z.string() }).passthrough(),
+                z.object({ message: z.literal('Invalid base64 encoded data') }).passthrough(),
+            ]),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint22 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/importers',
+    alias: 'getImporters',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z
+        .object({
+            data: z.array(
+                z
+                    .object({ key: z.string(), name: z.string(), description: z.string() })
+                    .passthrough()
+            ),
+        })
+        .passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint23 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/invitations',
+    alias: 'getInvitations',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'page',
+            type: 'Query',
+            schema: z.number().int().gte(1).lte(2147483647).optional(),
+        },
+    ],
+    response: z
+        .object({
+            data: z.array(InvitationResource),
+            links: z
+                .object({
+                    first: z.union([z.string(), z.null()]),
+                    last: z.union([z.string(), z.null()]),
+                    prev: z.union([z.string(), z.null()]),
+                    next: z.union([z.string(), z.null()]),
+                })
+                .passthrough(),
+            meta: z
+                .object({
+                    current_page: z.number().int(),
+                    from: z.union([z.number(), z.null()]),
+                    last_page: z.number().int(),
+                    links: z.array(
+                        z
+                            .object({
+                                url: z.union([z.string(), z.null()]),
+                                label: z.string(),
+                                active: z.boolean(),
+                            })
+                            .passthrough()
+                    ),
+                    path: z.union([z.string(), z.null()]),
+                    per_page: z.number().int(),
+                    to: z.union([z.number(), z.null()]),
+                    total: z.number().int(),
+                })
+                .passthrough(),
+        })
+        .passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint24 = makeEndpoint({
+    method: 'post',
+    path: '/v1/organizations/:organization/invitations',
+    alias: 'invite',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: InvitationStoreRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.void(),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint25 = makeEndpoint({
+    method: 'delete',
+    path: '/v1/organizations/:organization/invitations/:invitation',
+    alias: 'removeInvitation',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'invitation',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.void(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint26 = makeEndpoint({
+    method: 'post',
+    path: '/v1/organizations/:organization/invitations/:invitation/resend',
+    alias: 'resendInvitationEmail',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'invitation',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.void(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint27 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/invoice-settings',
+    alias: 'getInvoiceSettings',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: InvoiceSettingResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint28 = makeEndpoint({
+    method: 'put',
+    path: '/v1/organizations/:organization/invoice-settings',
+    alias: 'updateInvoiceSettings',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: InvoiceSettingUpdateRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: InvoiceSettingResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint29 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/invoice-recipients',
+    alias: 'getInvoiceRecipients',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: InvoiceRecipientCollection }).passthrough(),
+});
+
+const endpoint30 = makeEndpoint({
+    method: 'post',
+    path: '/v1/organizations/:organization/invoice-recipients',
+    alias: 'createInvoiceRecipient',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: InvoiceRecipientRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: InvoiceRecipientResource }).passthrough(),
+});
+
+const endpoint31 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/invoice-recipients/:invoiceRecipient',
+    alias: 'getInvoiceRecipient',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'invoiceRecipient',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: InvoiceRecipientResource }).passthrough(),
+});
+
+const endpoint32 = makeEndpoint({
+    method: 'put',
+    path: '/v1/organizations/:organization/invoice-recipients/:invoiceRecipient',
+    alias: 'updateInvoiceRecipient',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: InvoiceRecipientRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'invoiceRecipient',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: InvoiceRecipientResource }).passthrough(),
+});
+
+const endpoint33 = makeEndpoint({
+    method: 'post',
+    path: '/v1/organizations/:organization/invoice-recipients/:invoiceRecipient/duplicate',
+    alias: 'duplicateInvoiceRecipient',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: InvoiceRecipientRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'invoiceRecipient',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: InvoiceRecipientResource }).passthrough(),
+});
+
+const endpoint34 = makeEndpoint({
+    method: 'delete',
+    path: '/v1/organizations/:organization/invoice-recipients/:invoiceRecipient',
+    alias: 'deleteInvoiceRecipient',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'invoiceRecipient',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.void(),
+});
+
+const endpoint35 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/invoices',
+    alias: 'getInvoices',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'page',
+            type: 'Query',
+            schema: z.number().int().gte(1).lte(2147483647).optional(),
+        },
+        {
+            name: 'status',
+            type: 'Query',
+            schema: InvoiceStatus.optional(),
+        },
+    ],
+    response: z.object({ data: InvoiceCollection }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint36 = makeEndpoint({
+    method: 'post',
+    path: '/v1/organizations/:organization/invoices',
+    alias: 'createInvoice',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: InvoiceStoreRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: DetailedInvoiceResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint37 = makeEndpoint({
+    method: 'post',
+    path: '/v1/organizations/:organization/invoices/:invoice/copy',
+    alias: 'copyInvoice',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: z.object({ reference: z.string() }).passthrough(),
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'invoice',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: DetailedInvoiceResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint38 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/invoices/:invoice',
+    alias: 'getInvoice',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'invoice',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: DetailedInvoiceResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint39 = makeEndpoint({
+    method: 'put',
+    path: '/v1/organizations/:organization/invoices/:invoice',
+    alias: 'updateInvoice',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: InvoiceUpdateRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'invoice',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: DetailedInvoiceResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint40 = makeEndpoint({
+    method: 'delete',
+    path: '/v1/organizations/:organization/invoices/:invoice',
+    alias: 'deleteInvoice',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'invoice',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.void(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint41 = makeEndpoint({
+    method: 'post',
+    path: '/v1/organizations/:organization/invoices/:invoice/download',
+    alias: 'downloadInvoice',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: z.object({ with_e_invoice: z.boolean() }).passthrough(),
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'invoice',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ download_link: z.string() }).passthrough(),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint42 = makeEndpoint({
+    method: 'post',
+    path: '/v1/organizations/:organization/invoices/:invoice/download-e-invoice',
+    alias: 'downloadEInvoice',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'invoice',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ download_link: z.string() }).passthrough(),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint43 = makeEndpoint({
+    method: 'post',
+    path: '/v1/organizations/:organization/member/:member/merge-into',
+    alias: 'mergeMember',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: z.object({ member_id: z.string() }).partial().passthrough(),
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'member',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.void(),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint44 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/members',
+    alias: 'getMembers',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'page',
+            type: 'Query',
+            schema: z.number().int().gte(1).lte(2147483647).optional(),
+        },
+    ],
+    response: z
+        .object({
+            data: z.array(MemberResource),
+            links: z
+                .object({
+                    first: z.union([z.string(), z.null()]),
+                    last: z.union([z.string(), z.null()]),
+                    prev: z.union([z.string(), z.null()]),
+                    next: z.union([z.string(), z.null()]),
+                })
+                .passthrough(),
+            meta: z
+                .object({
+                    current_page: z.number().int(),
+                    from: z.union([z.number(), z.null()]),
+                    last_page: z.number().int(),
+                    links: z.array(
+                        z
+                            .object({
+                                url: z.union([z.string(), z.null()]),
+                                label: z.string(),
+                                active: z.boolean(),
+                            })
+                            .passthrough()
+                    ),
+                    path: z.union([z.string(), z.null()]),
+                    per_page: z.number().int(),
+                    to: z.union([z.number(), z.null()]),
+                    total: z.number().int(),
+                })
+                .passthrough(),
+        })
+        .passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint45 = makeEndpoint({
+    method: 'put',
+    path: '/v1/organizations/:organization/members/:member',
+    alias: 'updateMember',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: MemberUpdateRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'member',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: MemberResource }).passthrough(),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint46 = makeEndpoint({
+    method: 'delete',
+    path: '/v1/organizations/:organization/members/:member',
+    alias: 'removeMember',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'member',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'delete_related',
+            type: 'Query',
+            schema: z.enum(['true', 'false']).optional(),
+        },
+    ],
+    response: z.void(),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint47 = makeEndpoint({
+    method: 'post',
+    path: '/v1/organizations/:organization/members/:member/invite-placeholder',
+    alias: 'invitePlaceholder',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'member',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.void(),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint48 = makeEndpoint({
+    method: 'post',
+    path: '/v1/organizations/:organization/members/:member/make-placeholder',
+    alias: 'makePlaceholder',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'member',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.void(),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint49 = makeEndpoint({
+    method: 'put',
+    path: '/v1/organizations/:organization/project-members/:projectMember',
+    alias: 'updateProjectMember',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: ProjectMemberUpdateRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'projectMember',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: ProjectMemberResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint50 = makeEndpoint({
+    method: 'delete',
+    path: '/v1/organizations/:organization/project-members/:projectMember',
+    alias: 'deleteProjectMember',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'projectMember',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.void(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint51 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/projects',
+    alias: 'getProjects',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'page',
+            type: 'Query',
+            schema: z.number().int().gte(1).lte(2147483647).optional(),
+        },
+        {
+            name: 'archived',
+            type: 'Query',
+            schema: z.enum(['true', 'false', 'all']).optional(),
+        },
+    ],
+    response: z
+        .object({
+            data: z.array(ProjectResource),
+            links: z
+                .object({
+                    first: z.union([z.string(), z.null()]),
+                    last: z.union([z.string(), z.null()]),
+                    prev: z.union([z.string(), z.null()]),
+                    next: z.union([z.string(), z.null()]),
+                })
+                .passthrough(),
+            meta: z
+                .object({
+                    current_page: z.number().int(),
+                    from: z.union([z.number(), z.null()]),
+                    last_page: z.number().int(),
+                    links: z.array(
+                        z
+                            .object({
+                                url: z.union([z.string(), z.null()]),
+                                label: z.string(),
+                                active: z.boolean(),
+                            })
+                            .passthrough()
+                    ),
+                    path: z.union([z.string(), z.null()]),
+                    per_page: z.number().int(),
+                    to: z.union([z.number(), z.null()]),
+                    total: z.number().int(),
+                })
+                .passthrough(),
+        })
+        .passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint52 = makeEndpoint({
+    method: 'post',
+    path: '/v1/organizations/:organization/projects',
+    alias: 'createProject',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: ProjectStoreRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: ProjectResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint53 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/projects/:project',
+    alias: 'getProject',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'project',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: ProjectResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint54 = makeEndpoint({
+    method: 'put',
+    path: '/v1/organizations/:organization/projects/:project',
+    alias: 'updateProject',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: ProjectUpdateRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'project',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: ProjectResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint55 = makeEndpoint({
+    method: 'delete',
+    path: '/v1/organizations/:organization/projects/:project',
+    alias: 'deleteProject',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'project',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.void(),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint56 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/projects/:project/project-members',
+    alias: 'getProjectMembers',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'project',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'page',
+            type: 'Query',
+            schema: z.number().int().gte(1).lte(2147483647).optional(),
+        },
+    ],
+    response: z
+        .object({
+            data: z.array(ProjectMemberResource),
+            links: z
+                .object({
+                    first: z.union([z.string(), z.null()]),
+                    last: z.union([z.string(), z.null()]),
+                    prev: z.union([z.string(), z.null()]),
+                    next: z.union([z.string(), z.null()]),
+                })
+                .passthrough(),
+            meta: z
+                .object({
+                    current_page: z.number().int(),
+                    from: z.union([z.number(), z.null()]),
+                    last_page: z.number().int(),
+                    links: z.array(
+                        z
+                            .object({
+                                url: z.union([z.string(), z.null()]),
+                                label: z.string(),
+                                active: z.boolean(),
+                            })
+                            .passthrough()
+                    ),
+                    path: z.union([z.string(), z.null()]),
+                    per_page: z.number().int(),
+                    to: z.union([z.number(), z.null()]),
+                    total: z.number().int(),
+                })
+                .passthrough(),
+        })
+        .passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint57 = makeEndpoint({
+    method: 'post',
+    path: '/v1/organizations/:organization/projects/:project/project-members',
+    alias: 'createProjectMember',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: ProjectMemberStoreRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'project',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: ProjectMemberResource }).passthrough(),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint58 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/goals',
+    alias: 'getGoals',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'type',
+            type: 'Query',
+            schema: z.union([GoalType, z.null()]).optional(),
+        },
+        {
+            name: 'archived',
+            type: 'Query',
+            schema: z.union([z.enum(['true', 'false', 'all']), z.null()]).optional(),
+        },
+        {
+            name: 'page',
+            type: 'Query',
+            schema: z.number().int().gte(1).lte(2147483647).optional(),
+        },
+    ],
+    response: z
+        .object({
+            data: z.array(GoalResource),
+            links: z
+                .object({
+                    first: z.union([z.string(), z.null()]),
+                    last: z.union([z.string(), z.null()]),
+                    prev: z.union([z.string(), z.null()]),
+                    next: z.union([z.string(), z.null()]),
+                })
+                .passthrough(),
+            meta: z
+                .object({
+                    current_page: z.number().int(),
+                    from: z.union([z.number(), z.null()]),
+                    last_page: z.number().int(),
+                    links: z.array(
+                        z
+                            .object({
+                                url: z.union([z.string(), z.null()]),
+                                label: z.string(),
+                                active: z.boolean(),
+                            })
+                            .passthrough()
+                    ),
+                    path: z.union([z.string(), z.null()]),
+                    per_page: z.number().int(),
+                    to: z.union([z.number(), z.null()]),
+                    total: z.number().int(),
+                })
+                .passthrough(),
+        })
+        .passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint59 = makeEndpoint({
+    method: 'post',
+    path: '/v1/organizations/:organization/goals',
+    alias: 'createGoal',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: GoalStoreRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: GoalResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint60 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/goals/:goal',
+    alias: 'getGoal',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'goal',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: GoalResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint61 = makeEndpoint({
+    method: 'put',
+    path: '/v1/organizations/:organization/goals/:goal',
+    alias: 'updateGoal',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: GoalUpdateRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'goal',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: GoalResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint62 = makeEndpoint({
+    method: 'delete',
+    path: '/v1/organizations/:organization/goals/:goal',
+    alias: 'deleteGoal',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'goal',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.void(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint63 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/reports',
+    alias: 'getReports',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'page',
+            type: 'Query',
+            schema: z.number().int().gte(1).lte(2147483647).optional(),
+        },
+    ],
+    response: z
+        .object({
+            data: z.array(ReportResource),
+            links: z
+                .object({
+                    first: z.union([z.string(), z.null()]),
+                    last: z.union([z.string(), z.null()]),
+                    prev: z.union([z.string(), z.null()]),
+                    next: z.union([z.string(), z.null()]),
+                })
+                .passthrough(),
+            meta: z
+                .object({
+                    current_page: z.number().int(),
+                    from: z.union([z.number(), z.null()]),
+                    last_page: z.number().int(),
+                    links: z.array(
+                        z
+                            .object({
+                                url: z.union([z.string(), z.null()]),
+                                label: z.string(),
+                                active: z.boolean(),
+                            })
+                            .passthrough()
+                    ),
+                    path: z.union([z.string(), z.null()]),
+                    per_page: z.number().int(),
+                    to: z.union([z.number(), z.null()]),
+                    total: z.number().int(),
+                })
+                .passthrough(),
+        })
+        .passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint64 = makeEndpoint({
+    method: 'post',
+    path: '/v1/organizations/:organization/reports',
+    alias: 'createReport',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: ReportStoreRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: DetailedReportResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint65 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/reports/:report',
+    alias: 'getReport',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'report',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: DetailedReportResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint66 = makeEndpoint({
+    method: 'put',
+    path: '/v1/organizations/:organization/reports/:report',
+    alias: 'updateReport',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: ReportUpdateRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'report',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: DetailedReportResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint67 = makeEndpoint({
+    method: 'delete',
+    path: '/v1/organizations/:organization/reports/:report',
+    alias: 'deleteReport',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'report',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.void(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint68 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/tags',
+    alias: 'getTags',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'page',
+            type: 'Query',
+            schema: z.number().int().gte(1).lte(2147483647).optional(),
+        },
+    ],
+    response: z
+        .object({
+            data: z.array(TagResource),
+            links: z
+                .object({
+                    first: z.union([z.string(), z.null()]),
+                    last: z.union([z.string(), z.null()]),
+                    prev: z.union([z.string(), z.null()]),
+                    next: z.union([z.string(), z.null()]),
+                })
+                .passthrough(),
+            meta: z
+                .object({
+                    current_page: z.number().int(),
+                    from: z.union([z.number(), z.null()]),
+                    last_page: z.number().int(),
+                    links: z.array(
+                        z
+                            .object({
+                                url: z.union([z.string(), z.null()]),
+                                label: z.string(),
+                                active: z.boolean(),
+                            })
+                            .passthrough()
+                    ),
+                    path: z.union([z.string(), z.null()]),
+                    per_page: z.number().int(),
+                    to: z.union([z.number(), z.null()]),
+                    total: z.number().int(),
+                })
+                .passthrough(),
+        })
+        .passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint69 = makeEndpoint({
+    method: 'post',
+    path: '/v1/organizations/:organization/tags',
+    alias: 'createTag',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: z.object({ name: z.string().min(1).max(255) }).passthrough(),
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: TagResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint70 = makeEndpoint({
+    method: 'put',
+    path: '/v1/organizations/:organization/tags/:tag',
+    alias: 'updateTag',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: z.object({ name: z.string().min(1).max(255) }).passthrough(),
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'tag',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: TagResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint71 = makeEndpoint({
+    method: 'delete',
+    path: '/v1/organizations/:organization/tags/:tag',
+    alias: 'deleteTag',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'tag',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.void(),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint72 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/tasks',
+    alias: 'getTasks',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'page',
+            type: 'Query',
+            schema: z.number().int().gte(1).lte(2147483647).optional(),
+        },
+        {
+            name: 'project_id',
+            type: 'Query',
+            schema: z.string().optional(),
+        },
+        {
+            name: 'done',
+            type: 'Query',
+            schema: z.enum(['true', 'false', 'all']).optional(),
+        },
+    ],
+    response: z
+        .object({
+            data: z.array(TaskResource),
+            links: z
+                .object({
+                    first: z.union([z.string(), z.null()]),
+                    last: z.union([z.string(), z.null()]),
+                    prev: z.union([z.string(), z.null()]),
+                    next: z.union([z.string(), z.null()]),
+                })
+                .passthrough(),
+            meta: z
+                .object({
+                    current_page: z.number().int(),
+                    from: z.union([z.number(), z.null()]),
+                    last_page: z.number().int(),
+                    links: z.array(
+                        z
+                            .object({
+                                url: z.union([z.string(), z.null()]),
+                                label: z.string(),
+                                active: z.boolean(),
+                            })
+                            .passthrough()
+                    ),
+                    path: z.union([z.string(), z.null()]),
+                    per_page: z.number().int(),
+                    to: z.union([z.number(), z.null()]),
+                    total: z.number().int(),
+                })
+                .passthrough(),
+        })
+        .passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint73 = makeEndpoint({
+    method: 'post',
+    path: '/v1/organizations/:organization/tasks',
+    alias: 'createTask',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: TaskStoreRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: TaskResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint74 = makeEndpoint({
+    method: 'put',
+    path: '/v1/organizations/:organization/tasks/:task',
+    alias: 'updateTask',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: TaskUpdateRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'task',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: TaskResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint75 = makeEndpoint({
+    method: 'delete',
+    path: '/v1/organizations/:organization/tasks/:task',
+    alias: 'deleteTask',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'task',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.void(),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint76 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/time-entries',
+    alias: 'getTimeEntries',
+    description: `If you only need time entries for a specific user, you can filter by &#x60;user_id&#x60;.
 Users with the permission &#x60;time-entries:view:own&#x60; can only use this endpoint with their own user ID in the user_id filter.`,
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'member_id',
-                type: 'Query',
-                schema: z.string().optional(),
-            },
-            {
-                name: 'start',
-                type: 'Query',
-                schema: start,
-            },
-            {
-                name: 'end',
-                type: 'Query',
-                schema: start,
-            },
-            {
-                name: 'active',
-                type: 'Query',
-                schema: z.enum(['true', 'false']).optional(),
-            },
-            {
-                name: 'billable',
-                type: 'Query',
-                schema: z.enum(['true', 'false']).optional(),
-            },
-            {
-                name: 'type',
-                type: 'Query',
-                schema: TimeEntryType.optional(),
-            },
-            {
-                name: 'limit',
-                type: 'Query',
-                schema: z.number().int().gte(1).lte(500).optional(),
-            },
-            {
-                name: 'offset',
-                type: 'Query',
-                schema: z.number().int().gte(0).lte(2147483647).optional(),
-            },
-            {
-                name: 'only_full_dates',
-                type: 'Query',
-                schema: z.enum(['true', 'false']).optional(),
-            },
-            {
-                name: 'rounding_type',
-                type: 'Query',
-                schema: z.enum(['up', 'down', 'nearest']).optional(),
-            },
-            {
-                name: 'rounding_minutes',
-                type: 'Query',
-                schema: rounding_minutes,
-            },
-            {
-                name: 'user_id',
-                type: 'Query',
-                schema: z.string().optional(),
-            },
-            {
-                name: 'member_ids',
-                type: 'Query',
-                schema: z.array(z.string()).min(1).optional(),
-            },
-            {
-                name: 'client_ids',
-                type: 'Query',
-                schema: z.array(z.string()).min(1).optional(),
-            },
-            {
-                name: 'project_ids',
-                type: 'Query',
-                schema: z.array(z.string()).min(1).optional(),
-            },
-            {
-                name: 'tag_ids',
-                type: 'Query',
-                schema: z.array(z.string()).min(1).optional(),
-            },
-            {
-                name: 'tag_match_type',
-                type: 'Query',
-                schema: z.enum(['contains', 'not_contains']).optional(),
-            },
-            {
-                name: 'task_ids',
-                type: 'Query',
-                schema: z.array(z.string()).min(1).optional(),
-            },
-        ],
-        response: z
-            .object({
-                data: z.array(TimeEntryResource),
-                meta: z.object({ total: z.number().int() }).passthrough(),
-            })
-            .passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/organizations/:organization/time-entries',
-        alias: 'createTimeEntry',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: TimeEntryStoreRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: TimeEntryResource }).passthrough(),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'patch',
-        path: '/v1/organizations/:organization/time-entries',
-        alias: 'updateMultipleTimeEntries',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: TimeEntryUpdateMultipleRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z
-            .object({ success: z.array(z.string()), error: z.array(z.string()) })
-            .passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'delete',
-        path: '/v1/organizations/:organization/time-entries',
-        alias: 'deleteTimeEntries',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'ids',
-                type: 'Query',
-                schema: z.array(z.string().uuid()),
-            },
-        ],
-        response: z.object({ success: z.string(), error: z.string() }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'put',
-        path: '/v1/organizations/:organization/time-entries/:timeEntry',
-        alias: 'updateTimeEntry',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: TimeEntryUpdateRequest,
-            },
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'timeEntry',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: TimeEntryResource }).passthrough(),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'delete',
-        path: '/v1/organizations/:organization/time-entries/:timeEntry',
-        alias: 'deleteTimeEntry',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'timeEntry',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.void(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/time-entries/aggregate',
-        alias: 'getAggregatedTimeEntries',
-        description: `This endpoint allows you to filter time entries and aggregate them by different criteria.
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'member_id',
+            type: 'Query',
+            schema: z.string().optional(),
+        },
+        {
+            name: 'start',
+            type: 'Query',
+            schema: start,
+        },
+        {
+            name: 'end',
+            type: 'Query',
+            schema: start,
+        },
+        {
+            name: 'active',
+            type: 'Query',
+            schema: z.enum(['true', 'false']).optional(),
+        },
+        {
+            name: 'billable',
+            type: 'Query',
+            schema: z.enum(['true', 'false']).optional(),
+        },
+        {
+            name: 'type',
+            type: 'Query',
+            schema: TimeEntryType.optional(),
+        },
+        {
+            name: 'limit',
+            type: 'Query',
+            schema: z.number().int().gte(1).lte(500).optional(),
+        },
+        {
+            name: 'offset',
+            type: 'Query',
+            schema: z.number().int().gte(0).lte(2147483647).optional(),
+        },
+        {
+            name: 'only_full_dates',
+            type: 'Query',
+            schema: z.enum(['true', 'false']).optional(),
+        },
+        {
+            name: 'rounding_type',
+            type: 'Query',
+            schema: z.enum(['up', 'down', 'nearest']).optional(),
+        },
+        {
+            name: 'rounding_minutes',
+            type: 'Query',
+            schema: rounding_minutes,
+        },
+        {
+            name: 'user_id',
+            type: 'Query',
+            schema: z.string().optional(),
+        },
+        {
+            name: 'member_ids',
+            type: 'Query',
+            schema: z.array(z.string()).min(1).optional(),
+        },
+        {
+            name: 'client_ids',
+            type: 'Query',
+            schema: z.array(z.string()).min(1).optional(),
+        },
+        {
+            name: 'project_ids',
+            type: 'Query',
+            schema: z.array(z.string()).min(1).optional(),
+        },
+        {
+            name: 'tag_ids',
+            type: 'Query',
+            schema: z.array(z.string()).min(1).optional(),
+        },
+        {
+            name: 'tag_match_type',
+            type: 'Query',
+            schema: z.enum(['contains', 'not_contains']).optional(),
+        },
+        {
+            name: 'task_ids',
+            type: 'Query',
+            schema: z.array(z.string()).min(1).optional(),
+        },
+    ],
+    response: z
+        .object({
+            data: z.array(TimeEntryResource),
+            meta: z.object({ total: z.number().int() }).passthrough(),
+        })
+        .passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint77 = makeEndpoint({
+    method: 'post',
+    path: '/v1/organizations/:organization/time-entries',
+    alias: 'createTimeEntry',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: TimeEntryStoreRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: TimeEntryResource }).passthrough(),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint78 = makeEndpoint({
+    method: 'patch',
+    path: '/v1/organizations/:organization/time-entries',
+    alias: 'updateMultipleTimeEntries',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: TimeEntryUpdateMultipleRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ success: z.array(z.string()), error: z.array(z.string()) }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint79 = makeEndpoint({
+    method: 'delete',
+    path: '/v1/organizations/:organization/time-entries',
+    alias: 'deleteTimeEntries',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'ids',
+            type: 'Query',
+            schema: z.array(z.string().uuid()),
+        },
+    ],
+    response: z.object({ success: z.string(), error: z.string() }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint80 = makeEndpoint({
+    method: 'put',
+    path: '/v1/organizations/:organization/time-entries/:timeEntry',
+    alias: 'updateTimeEntry',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: TimeEntryUpdateRequest,
+        },
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'timeEntry',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: TimeEntryResource }).passthrough(),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint81 = makeEndpoint({
+    method: 'delete',
+    path: '/v1/organizations/:organization/time-entries/:timeEntry',
+    alias: 'deleteTimeEntry',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'timeEntry',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.void(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint82 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/time-entries/aggregate',
+    alias: 'getAggregatedTimeEntries',
+    description: `This endpoint allows you to filter time entries and aggregate them by different criteria.
 The parameters &#x60;group&#x60; and &#x60;sub_group&#x60; allow you to group the time entries by different criteria.
 If the group parameters are all set to &#x60;null&#x60; or are all missing, the endpoint will aggregate all filtered time entries.`,
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'group',
-                type: 'Query',
-                schema: z
-                    .enum([
-                        'day',
-                        'week',
-                        'month',
-                        'year',
-                        'user',
-                        'project',
-                        'task',
-                        'client',
-                        'billable',
-                        'description',
-                        'tag',
-                        'type',
-                    ])
-                    .optional(),
-            },
-            {
-                name: 'sub_group',
-                type: 'Query',
-                schema: z
-                    .enum([
-                        'day',
-                        'week',
-                        'month',
-                        'year',
-                        'user',
-                        'project',
-                        'task',
-                        'client',
-                        'billable',
-                        'description',
-                        'tag',
-                        'type',
-                    ])
-                    .optional(),
-            },
-            {
-                name: 'member_id',
-                type: 'Query',
-                schema: z.string().optional(),
-            },
-            {
-                name: 'user_id',
-                type: 'Query',
-                schema: z.string().optional(),
-            },
-            {
-                name: 'start',
-                type: 'Query',
-                schema: start,
-            },
-            {
-                name: 'end',
-                type: 'Query',
-                schema: start,
-            },
-            {
-                name: 'active',
-                type: 'Query',
-                schema: z.enum(['true', 'false']).optional(),
-            },
-            {
-                name: 'billable',
-                type: 'Query',
-                schema: z.enum(['true', 'false']).optional(),
-            },
-            {
-                name: 'type',
-                type: 'Query',
-                schema: TimeEntryType.optional(),
-            },
-            {
-                name: 'fill_gaps_in_time_groups',
-                type: 'Query',
-                schema: z.enum(['true', 'false']).optional(),
-            },
-            {
-                name: 'rounding_type',
-                type: 'Query',
-                schema: z.enum(['up', 'down', 'nearest']).optional(),
-            },
-            {
-                name: 'rounding_minutes',
-                type: 'Query',
-                schema: rounding_minutes,
-            },
-            {
-                name: 'member_ids',
-                type: 'Query',
-                schema: z.array(z.string()).min(1).optional(),
-            },
-            {
-                name: 'project_ids',
-                type: 'Query',
-                schema: z.array(z.string()).min(1).optional(),
-            },
-            {
-                name: 'client_ids',
-                type: 'Query',
-                schema: z.array(z.string()).min(1).optional(),
-            },
-            {
-                name: 'tag_ids',
-                type: 'Query',
-                schema: z.array(z.string()).min(1).optional(),
-            },
-            {
-                name: 'tag_match_type',
-                type: 'Query',
-                schema: z.enum(['contains', 'not_contains']).optional(),
-            },
-            {
-                name: 'task_ids',
-                type: 'Query',
-                schema: z.array(z.string()).min(1).optional(),
-            },
-        ],
-        response: z
-            .object({
-                data: z
-                    .object({
-                        grouped_type: z.union([z.string(), z.null()]),
-                        grouped_data: z.union([
-                            z.array(
-                                z
-                                    .object({
-                                        key: z.union([z.string(), z.null()]),
-                                        seconds: z.number().int(),
-                                        cost: z.union([z.number(), z.null()]),
-                                        grouped_type: z.union([z.string(), z.null()]),
-                                        grouped_data: z.union([
-                                            z.array(
-                                                z
-                                                    .object({
-                                                        key: z.union([z.string(), z.null()]),
-                                                        seconds: z.number().int(),
-                                                        cost: z.union([z.number(), z.null()]),
-                                                        grouped_type: z.null(),
-                                                        grouped_data: z.null(),
-                                                    })
-                                                    .passthrough()
-                                            ),
-                                            z.null(),
-                                        ]),
-                                    })
-                                    .passthrough()
-                            ),
-                            z.null(),
-                        ]),
-                        seconds: z.number().int(),
-                        cost: z.union([z.number(), z.null()]),
-                    })
-                    .passthrough(),
-            })
-            .passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/time-entries/aggregate/export',
-        alias: 'exportAggregatedTimeEntries',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'format',
-                type: 'Query',
-                schema: z.enum(['csv', 'pdf', 'xlsx', 'ods']),
-            },
-            {
-                name: 'group',
-                type: 'Query',
-                schema: z.enum([
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'group',
+            type: 'Query',
+            schema: z
+                .enum([
                     'day',
                     'week',
                     'month',
@@ -4796,12 +4676,14 @@ If the group parameters are all set to &#x60;null&#x60; or are all missing, the 
                     'description',
                     'tag',
                     'type',
-                ]),
-            },
-            {
-                name: 'sub_group',
-                type: 'Query',
-                schema: z.enum([
+                ])
+                .optional(),
+        },
+        {
+            name: 'sub_group',
+            type: 'Query',
+            schema: z
+                .enum([
                     'day',
                     'week',
                     'month',
@@ -4814,721 +4696,1142 @@ If the group parameters are all set to &#x60;null&#x60; or are all missing, the 
                     'description',
                     'tag',
                     'type',
-                ]),
-            },
-            {
-                name: 'history_group',
-                type: 'Query',
-                schema: z.enum(['day', 'week', 'month', 'year']),
-            },
-            {
-                name: 'member_id',
-                type: 'Query',
-                schema: z.string().optional(),
-            },
-            {
-                name: 'user_id',
-                type: 'Query',
-                schema: z.string().optional(),
-            },
-            {
-                name: 'start',
-                type: 'Query',
-                schema: z.string(),
-            },
-            {
-                name: 'end',
-                type: 'Query',
-                schema: z.string(),
-            },
-            {
-                name: 'active',
-                type: 'Query',
-                schema: z.enum(['true', 'false']).optional(),
-            },
-            {
-                name: 'billable',
-                type: 'Query',
-                schema: z.enum(['true', 'false']).optional(),
-            },
-            {
-                name: 'type',
-                type: 'Query',
-                schema: TimeEntryType.optional(),
-            },
-            {
-                name: 'fill_gaps_in_time_groups',
-                type: 'Query',
-                schema: z.enum(['true', 'false']).optional(),
-            },
-            {
-                name: 'debug',
-                type: 'Query',
-                schema: z.enum(['true', 'false']).optional(),
-            },
-            {
-                name: 'rounding_type',
-                type: 'Query',
-                schema: z.enum(['up', 'down', 'nearest']).optional(),
-            },
-            {
-                name: 'rounding_minutes',
-                type: 'Query',
-                schema: rounding_minutes,
-            },
-            {
-                name: 'member_ids',
-                type: 'Query',
-                schema: z.array(z.string()).min(1).optional(),
-            },
-            {
-                name: 'project_ids',
-                type: 'Query',
-                schema: z.array(z.string()).min(1).optional(),
-            },
-            {
-                name: 'client_ids',
-                type: 'Query',
-                schema: z.array(z.string()).min(1).optional(),
-            },
-            {
-                name: 'tag_ids',
-                type: 'Query',
-                schema: z.array(z.string()).min(1).optional(),
-            },
-            {
-                name: 'tag_match_type',
-                type: 'Query',
-                schema: z.enum(['contains', 'not_contains']).optional(),
-            },
-            {
-                name: 'task_ids',
-                type: 'Query',
-                schema: z.array(z.string()).min(1).optional(),
-            },
-        ],
-        response: z.union([
-            z.object({ download_url: z.string() }).passthrough(),
-            z.object({ html: z.string(), footer_html: z.string() }).passthrough(),
-        ]),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/organizations/:organization/time-entries/export',
-        alias: 'exportTimeEntries',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-            {
-                name: 'format',
-                type: 'Query',
-                schema: z.enum(['csv', 'pdf', 'xlsx', 'ods']),
-            },
-            {
-                name: 'member_id',
-                type: 'Query',
-                schema: z.string().uuid().optional(),
-            },
-            {
-                name: 'start',
-                type: 'Query',
-                schema: z.string(),
-            },
-            {
-                name: 'end',
-                type: 'Query',
-                schema: z.string(),
-            },
-            {
-                name: 'active',
-                type: 'Query',
-                schema: z.enum(['true', 'false']).optional(),
-            },
-            {
-                name: 'billable',
-                type: 'Query',
-                schema: z.enum(['true', 'false']).optional(),
-            },
-            {
-                name: 'type',
-                type: 'Query',
-                schema: TimeEntryType.optional(),
-            },
-            {
-                name: 'limit',
-                type: 'Query',
-                schema: z.number().int().gte(1).lte(500).optional(),
-            },
-            {
-                name: 'only_full_dates',
-                type: 'Query',
-                schema: z.enum(['true', 'false']).optional(),
-            },
-            {
-                name: 'debug',
-                type: 'Query',
-                schema: z.enum(['true', 'false']).optional(),
-            },
-            {
-                name: 'rounding_type',
-                type: 'Query',
-                schema: z.enum(['up', 'down', 'nearest']).optional(),
-            },
-            {
-                name: 'rounding_minutes',
-                type: 'Query',
-                schema: rounding_minutes,
-            },
-            {
-                name: 'member_ids',
-                type: 'Query',
-                schema: z.array(z.string().uuid()).min(1).optional(),
-            },
-            {
-                name: 'client_ids',
-                type: 'Query',
-                schema: z.array(z.string()).min(1).optional(),
-            },
-            {
-                name: 'project_ids',
-                type: 'Query',
-                schema: z.array(z.string()).min(1).optional(),
-            },
-            {
-                name: 'tag_ids',
-                type: 'Query',
-                schema: z.array(z.string()).min(1).optional(),
-            },
-            {
-                name: 'tag_match_type',
-                type: 'Query',
-                schema: z.enum(['contains', 'not_contains']).optional(),
-            },
-            {
-                name: 'task_ids',
-                type: 'Query',
-                schema: z.array(z.string()).min(1).optional(),
-            },
-        ],
-        response: z.union([
-            z.object({ download_url: z.string() }).passthrough(),
-            z.object({ html: z.string(), footer_html: z.string() }).passthrough(),
-        ]),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/organizations/:organization/trial/cancel',
-        alias: 'cancelTrial',
-        description: `The organization switches to the free plan right away.`,
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'organization',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.void(),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/public/reports',
-        alias: 'getPublicReport',
-        description: `This endpoint is public and does not require authentication. The report must be public and not expired.
+                ])
+                .optional(),
+        },
+        {
+            name: 'member_id',
+            type: 'Query',
+            schema: z.string().optional(),
+        },
+        {
+            name: 'user_id',
+            type: 'Query',
+            schema: z.string().optional(),
+        },
+        {
+            name: 'start',
+            type: 'Query',
+            schema: start,
+        },
+        {
+            name: 'end',
+            type: 'Query',
+            schema: start,
+        },
+        {
+            name: 'active',
+            type: 'Query',
+            schema: z.enum(['true', 'false']).optional(),
+        },
+        {
+            name: 'billable',
+            type: 'Query',
+            schema: z.enum(['true', 'false']).optional(),
+        },
+        {
+            name: 'type',
+            type: 'Query',
+            schema: TimeEntryType.optional(),
+        },
+        {
+            name: 'fill_gaps_in_time_groups',
+            type: 'Query',
+            schema: z.enum(['true', 'false']).optional(),
+        },
+        {
+            name: 'rounding_type',
+            type: 'Query',
+            schema: z.enum(['up', 'down', 'nearest']).optional(),
+        },
+        {
+            name: 'rounding_minutes',
+            type: 'Query',
+            schema: rounding_minutes,
+        },
+        {
+            name: 'member_ids',
+            type: 'Query',
+            schema: z.array(z.string()).min(1).optional(),
+        },
+        {
+            name: 'project_ids',
+            type: 'Query',
+            schema: z.array(z.string()).min(1).optional(),
+        },
+        {
+            name: 'client_ids',
+            type: 'Query',
+            schema: z.array(z.string()).min(1).optional(),
+        },
+        {
+            name: 'tag_ids',
+            type: 'Query',
+            schema: z.array(z.string()).min(1).optional(),
+        },
+        {
+            name: 'tag_match_type',
+            type: 'Query',
+            schema: z.enum(['contains', 'not_contains']).optional(),
+        },
+        {
+            name: 'task_ids',
+            type: 'Query',
+            schema: z.array(z.string()).min(1).optional(),
+        },
+    ],
+    response: z
+        .object({
+            data: z
+                .object({
+                    grouped_type: z.union([z.string(), z.null()]),
+                    grouped_data: z.union([
+                        z.array(
+                            z
+                                .object({
+                                    key: z.union([z.string(), z.null()]),
+                                    seconds: z.number().int(),
+                                    cost: z.union([z.number(), z.null()]),
+                                    grouped_type: z.union([z.string(), z.null()]),
+                                    grouped_data: z.union([
+                                        z.array(
+                                            z
+                                                .object({
+                                                    key: z.union([z.string(), z.null()]),
+                                                    seconds: z.number().int(),
+                                                    cost: z.union([z.number(), z.null()]),
+                                                    grouped_type: z.null(),
+                                                    grouped_data: z.null(),
+                                                })
+                                                .passthrough()
+                                        ),
+                                        z.null(),
+                                    ]),
+                                })
+                                .passthrough()
+                        ),
+                        z.null(),
+                    ]),
+                    seconds: z.number().int(),
+                    cost: z.union([z.number(), z.null()]),
+                })
+                .passthrough(),
+        })
+        .passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint83 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/time-entries/aggregate/export',
+    alias: 'exportAggregatedTimeEntries',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'format',
+            type: 'Query',
+            schema: z.enum(['csv', 'pdf', 'xlsx', 'ods']),
+        },
+        {
+            name: 'group',
+            type: 'Query',
+            schema: z.enum([
+                'day',
+                'week',
+                'month',
+                'year',
+                'user',
+                'project',
+                'task',
+                'client',
+                'billable',
+                'description',
+                'tag',
+                'type',
+            ]),
+        },
+        {
+            name: 'sub_group',
+            type: 'Query',
+            schema: z.enum([
+                'day',
+                'week',
+                'month',
+                'year',
+                'user',
+                'project',
+                'task',
+                'client',
+                'billable',
+                'description',
+                'tag',
+                'type',
+            ]),
+        },
+        {
+            name: 'history_group',
+            type: 'Query',
+            schema: z.enum(['day', 'week', 'month', 'year']),
+        },
+        {
+            name: 'member_id',
+            type: 'Query',
+            schema: z.string().optional(),
+        },
+        {
+            name: 'user_id',
+            type: 'Query',
+            schema: z.string().optional(),
+        },
+        {
+            name: 'start',
+            type: 'Query',
+            schema: z.string(),
+        },
+        {
+            name: 'end',
+            type: 'Query',
+            schema: z.string(),
+        },
+        {
+            name: 'active',
+            type: 'Query',
+            schema: z.enum(['true', 'false']).optional(),
+        },
+        {
+            name: 'billable',
+            type: 'Query',
+            schema: z.enum(['true', 'false']).optional(),
+        },
+        {
+            name: 'type',
+            type: 'Query',
+            schema: TimeEntryType.optional(),
+        },
+        {
+            name: 'fill_gaps_in_time_groups',
+            type: 'Query',
+            schema: z.enum(['true', 'false']).optional(),
+        },
+        {
+            name: 'debug',
+            type: 'Query',
+            schema: z.enum(['true', 'false']).optional(),
+        },
+        {
+            name: 'rounding_type',
+            type: 'Query',
+            schema: z.enum(['up', 'down', 'nearest']).optional(),
+        },
+        {
+            name: 'rounding_minutes',
+            type: 'Query',
+            schema: rounding_minutes,
+        },
+        {
+            name: 'member_ids',
+            type: 'Query',
+            schema: z.array(z.string()).min(1).optional(),
+        },
+        {
+            name: 'project_ids',
+            type: 'Query',
+            schema: z.array(z.string()).min(1).optional(),
+        },
+        {
+            name: 'client_ids',
+            type: 'Query',
+            schema: z.array(z.string()).min(1).optional(),
+        },
+        {
+            name: 'tag_ids',
+            type: 'Query',
+            schema: z.array(z.string()).min(1).optional(),
+        },
+        {
+            name: 'tag_match_type',
+            type: 'Query',
+            schema: z.enum(['contains', 'not_contains']).optional(),
+        },
+        {
+            name: 'task_ids',
+            type: 'Query',
+            schema: z.array(z.string()).min(1).optional(),
+        },
+    ],
+    response: z.union([
+        z.object({ download_url: z.string() }).passthrough(),
+        z.object({ html: z.string(), footer_html: z.string() }).passthrough(),
+    ]),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint84 = makeEndpoint({
+    method: 'get',
+    path: '/v1/organizations/:organization/time-entries/export',
+    alias: 'exportTimeEntries',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+        {
+            name: 'format',
+            type: 'Query',
+            schema: z.enum(['csv', 'pdf', 'xlsx', 'ods']),
+        },
+        {
+            name: 'member_id',
+            type: 'Query',
+            schema: z.string().uuid().optional(),
+        },
+        {
+            name: 'start',
+            type: 'Query',
+            schema: z.string(),
+        },
+        {
+            name: 'end',
+            type: 'Query',
+            schema: z.string(),
+        },
+        {
+            name: 'active',
+            type: 'Query',
+            schema: z.enum(['true', 'false']).optional(),
+        },
+        {
+            name: 'billable',
+            type: 'Query',
+            schema: z.enum(['true', 'false']).optional(),
+        },
+        {
+            name: 'type',
+            type: 'Query',
+            schema: TimeEntryType.optional(),
+        },
+        {
+            name: 'limit',
+            type: 'Query',
+            schema: z.number().int().gte(1).lte(500).optional(),
+        },
+        {
+            name: 'only_full_dates',
+            type: 'Query',
+            schema: z.enum(['true', 'false']).optional(),
+        },
+        {
+            name: 'debug',
+            type: 'Query',
+            schema: z.enum(['true', 'false']).optional(),
+        },
+        {
+            name: 'rounding_type',
+            type: 'Query',
+            schema: z.enum(['up', 'down', 'nearest']).optional(),
+        },
+        {
+            name: 'rounding_minutes',
+            type: 'Query',
+            schema: rounding_minutes,
+        },
+        {
+            name: 'member_ids',
+            type: 'Query',
+            schema: z.array(z.string().uuid()).min(1).optional(),
+        },
+        {
+            name: 'client_ids',
+            type: 'Query',
+            schema: z.array(z.string()).min(1).optional(),
+        },
+        {
+            name: 'project_ids',
+            type: 'Query',
+            schema: z.array(z.string()).min(1).optional(),
+        },
+        {
+            name: 'tag_ids',
+            type: 'Query',
+            schema: z.array(z.string()).min(1).optional(),
+        },
+        {
+            name: 'tag_match_type',
+            type: 'Query',
+            schema: z.enum(['contains', 'not_contains']).optional(),
+        },
+        {
+            name: 'task_ids',
+            type: 'Query',
+            schema: z.array(z.string()).min(1).optional(),
+        },
+    ],
+    response: z.union([
+        z.object({ download_url: z.string() }).passthrough(),
+        z.object({ html: z.string(), footer_html: z.string() }).passthrough(),
+    ]),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint85 = makeEndpoint({
+    method: 'post',
+    path: '/v1/organizations/:organization/trial/cancel',
+    alias: 'cancelTrial',
+    description: `The organization switches to the free plan right away.`,
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'organization',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.void(),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint86 = makeEndpoint({
+    method: 'get',
+    path: '/v1/public/reports',
+    alias: 'getPublicReport',
+    description: `This endpoint is public and does not require authentication. The report must be public and not expired.
 The report is considered expired if the &#x60;public_until&#x60; field is set and the date is in the past.
 The report is considered public if the &#x60;is_public&#x60; field is set to &#x60;true&#x60;.`,
-        requestFormat: 'json',
-        response: DetailedWithDataReportResource,
-        errors: [
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/users/me',
-        alias: 'getMe',
-        description: `This endpoint is independent of the organization.`,
-        requestFormat: 'json',
-        response: z.object({ data: UserResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'put',
-        path: '/v1/users/me/current-organization',
-        alias: 'updateMyCurrentOrganization',
-        description: `Switches the organization that the user is currently working in. The user
+    requestFormat: 'json',
+    response: DetailedWithDataReportResource,
+    errors: [
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint87 = makeEndpoint({
+    method: 'get',
+    path: '/v1/users/me',
+    alias: 'getMe',
+    description: `This endpoint is independent of the organization.`,
+    requestFormat: 'json',
+    response: z.object({ data: UserResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint88 = makeEndpoint({
+    method: 'put',
+    path: '/v1/users/me/current-organization',
+    alias: 'updateMyCurrentOrganization',
+    description: `Switches the organization that the user is currently working in. The user
 must be a member of the given organization. This endpoint is independent of
 the organization.`,
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: z.object({ organization_id: z.string().uuid() }).passthrough(),
-            },
-        ],
-        response: z.object({ data: UserResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'put',
-        path: '/v1/users/:user',
-        alias: 'updateUser',
-        description: `This endpoint is independent of the organization.`,
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: UserUpdateRequest,
-            },
-            {
-                name: 'user',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.object({ data: UserResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'delete',
-        path: '/v1/users/:user',
-        alias: 'deleteUser',
-        description: `This endpoint is independent of the organization.`,
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: DestroyWithPasswordRequest,
-            },
-            {
-                name: 'user',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.void(),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/users/:user/reset-pending-email',
-        alias: 'resetUserPendingEmail',
-        description: `This endpoint is independent of the organization.`,
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'user',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.void(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/users/:user/resend-email-verification',
-        alias: 'resendUserEmailVerification',
-        description: `This endpoint is independent of the organization.`,
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'user',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.void(),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/users/me/api-tokens',
-        alias: 'getApiTokens',
-        description: `This endpoint is independent of organization.`,
-        requestFormat: 'json',
-        response: z.object({ data: ApiTokenCollection }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/users/me/api-tokens',
-        alias: 'createApiToken',
-        description: `The response will contain the access token that can be used to send authenticated API requests.
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: z.object({ organization_id: z.string().uuid() }).passthrough(),
+        },
+    ],
+    response: z.object({ data: UserResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint89 = makeEndpoint({
+    method: 'put',
+    path: '/v1/users/:user',
+    alias: 'updateUser',
+    description: `This endpoint is independent of the organization.`,
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: UserUpdateRequest,
+        },
+        {
+            name: 'user',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.object({ data: UserResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
+
+const endpoint90 = makeEndpoint({
+    method: 'delete',
+    path: '/v1/users/:user',
+    alias: 'deleteUser',
+    description: `This endpoint is independent of the organization.`,
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: DestroyWithPasswordRequest,
+        },
+        {
+            name: 'user',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.void(),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint91 = makeEndpoint({
+    method: 'post',
+    path: '/v1/users/:user/reset-pending-email',
+    alias: 'resetUserPendingEmail',
+    description: `This endpoint is independent of the organization.`,
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'user',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.void(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint92 = makeEndpoint({
+    method: 'post',
+    path: '/v1/users/:user/resend-email-verification',
+    alias: 'resendUserEmailVerification',
+    description: `This endpoint is independent of the organization.`,
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'user',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.void(),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint93 = makeEndpoint({
+    method: 'get',
+    path: '/v1/users/me/api-tokens',
+    alias: 'getApiTokens',
+    description: `This endpoint is independent of organization.`,
+    requestFormat: 'json',
+    response: z.object({ data: ApiTokenCollection }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint94 = makeEndpoint({
+    method: 'post',
+    path: '/v1/users/me/api-tokens',
+    alias: 'createApiToken',
+    description: `The response will contain the access token that can be used to send authenticated API requests.
 Please note that the access token is only shown in this response and cannot be retrieved later.`,
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'body',
-                type: 'Body',
-                schema: z.object({ name: z.string().min(1).max(255) }).passthrough(),
-            },
-        ],
-        response: z.object({ data: ApiTokenWithAccessTokenResource }).passthrough(),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 422,
-                description: `Validation error`,
-                schema: z
-                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
-                    .passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'delete',
-        path: '/v1/users/me/api-tokens/:apiToken',
-        alias: 'deleteApiToken',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'apiToken',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.void(),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'post',
-        path: '/v1/users/me/api-tokens/:apiToken/revoke',
-        alias: 'revokeApiToken',
-        requestFormat: 'json',
-        parameters: [
-            {
-                name: 'apiToken',
-                type: 'Path',
-                schema: z.string(),
-            },
-        ],
-        response: z.void(),
-        errors: [
-            {
-                status: 400,
-                description: `API exception`,
-                schema: z
-                    .object({ error: z.boolean(), key: z.string(), message: z.string() })
-                    .passthrough(),
-            },
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/users/me/memberships',
-        alias: 'getMyMemberships',
-        description: `This endpoint is independent of organization.`,
-        requestFormat: 'json',
-        response: z.object({ data: z.array(PersonalMembershipResource) }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-    {
-        method: 'get',
-        path: '/v1/users/me/time-entries/active',
-        alias: 'getMyActiveTimeEntry',
-        description: `This endpoint is independent of organization.`,
-        requestFormat: 'json',
-        response: z.object({ data: TimeEntryResource }).passthrough(),
-        errors: [
-            {
-                status: 401,
-                description: `Unauthenticated`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 403,
-                description: `Authorization error`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-            {
-                status: 404,
-                description: `Not found`,
-                schema: z.object({ message: z.string() }).passthrough(),
-            },
-        ],
-    },
-]);
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'body',
+            type: 'Body',
+            schema: z.object({ name: z.string().min(1).max(255) }).passthrough(),
+        },
+    ],
+    response: z.object({ data: ApiTokenWithAccessTokenResource }).passthrough(),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 422,
+            description: `Validation error`,
+            schema: z
+                .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                .passthrough(),
+        },
+    ],
+});
 
-export const api = new Zodios('/api', endpoints);
+const endpoint95 = makeEndpoint({
+    method: 'delete',
+    path: '/v1/users/me/api-tokens/:apiToken',
+    alias: 'deleteApiToken',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'apiToken',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.void(),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
 
-export function createApiClient(baseUrl: string, options?: ZodiosOptions) {
+const endpoint96 = makeEndpoint({
+    method: 'post',
+    path: '/v1/users/me/api-tokens/:apiToken/revoke',
+    alias: 'revokeApiToken',
+    requestFormat: 'json',
+    parameters: [
+        {
+            name: 'apiToken',
+            type: 'Path',
+            schema: z.string(),
+        },
+    ],
+    response: z.void(),
+    errors: [
+        {
+            status: 400,
+            description: `API exception`,
+            schema: z
+                .object({ error: z.boolean(), key: z.string(), message: z.string() })
+                .passthrough(),
+        },
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint97 = makeEndpoint({
+    method: 'get',
+    path: '/v1/users/me/memberships',
+    alias: 'getMyMemberships',
+    description: `This endpoint is independent of organization.`,
+    requestFormat: 'json',
+    response: z.object({ data: z.array(PersonalMembershipResource) }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+const endpoint98 = makeEndpoint({
+    method: 'get',
+    path: '/v1/users/me/time-entries/active',
+    alias: 'getMyActiveTimeEntry',
+    description: `This endpoint is independent of organization.`,
+    requestFormat: 'json',
+    response: z.object({ data: TimeEntryResource }).passthrough(),
+    errors: [
+        {
+            status: 401,
+            description: `Unauthenticated`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 403,
+            description: `Authorization error`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+        {
+            status: 404,
+            description: `Not found`,
+            schema: z.object({ message: z.string() }).passthrough(),
+        },
+    ],
+});
+
+// One const per endpoint keeps each emitted declaration small; a single
+// makeApi([...]) tuple exceeds what TypeScript can serialize (TS7056).
+type Endpoints = [
+    typeof endpoint0,
+    typeof endpoint1,
+    typeof endpoint2,
+    typeof endpoint3,
+    typeof endpoint4,
+    typeof endpoint5,
+    typeof endpoint6,
+    typeof endpoint7,
+    typeof endpoint8,
+    typeof endpoint9,
+    typeof endpoint10,
+    typeof endpoint11,
+    typeof endpoint12,
+    typeof endpoint13,
+    typeof endpoint14,
+    typeof endpoint15,
+    typeof endpoint16,
+    typeof endpoint17,
+    typeof endpoint18,
+    typeof endpoint19,
+    typeof endpoint20,
+    typeof endpoint21,
+    typeof endpoint22,
+    typeof endpoint23,
+    typeof endpoint24,
+    typeof endpoint25,
+    typeof endpoint26,
+    typeof endpoint27,
+    typeof endpoint28,
+    typeof endpoint29,
+    typeof endpoint30,
+    typeof endpoint31,
+    typeof endpoint32,
+    typeof endpoint33,
+    typeof endpoint34,
+    typeof endpoint35,
+    typeof endpoint36,
+    typeof endpoint37,
+    typeof endpoint38,
+    typeof endpoint39,
+    typeof endpoint40,
+    typeof endpoint41,
+    typeof endpoint42,
+    typeof endpoint43,
+    typeof endpoint44,
+    typeof endpoint45,
+    typeof endpoint46,
+    typeof endpoint47,
+    typeof endpoint48,
+    typeof endpoint49,
+    typeof endpoint50,
+    typeof endpoint51,
+    typeof endpoint52,
+    typeof endpoint53,
+    typeof endpoint54,
+    typeof endpoint55,
+    typeof endpoint56,
+    typeof endpoint57,
+    typeof endpoint58,
+    typeof endpoint59,
+    typeof endpoint60,
+    typeof endpoint61,
+    typeof endpoint62,
+    typeof endpoint63,
+    typeof endpoint64,
+    typeof endpoint65,
+    typeof endpoint66,
+    typeof endpoint67,
+    typeof endpoint68,
+    typeof endpoint69,
+    typeof endpoint70,
+    typeof endpoint71,
+    typeof endpoint72,
+    typeof endpoint73,
+    typeof endpoint74,
+    typeof endpoint75,
+    typeof endpoint76,
+    typeof endpoint77,
+    typeof endpoint78,
+    typeof endpoint79,
+    typeof endpoint80,
+    typeof endpoint81,
+    typeof endpoint82,
+    typeof endpoint83,
+    typeof endpoint84,
+    typeof endpoint85,
+    typeof endpoint86,
+    typeof endpoint87,
+    typeof endpoint88,
+    typeof endpoint89,
+    typeof endpoint90,
+    typeof endpoint91,
+    typeof endpoint92,
+    typeof endpoint93,
+    typeof endpoint94,
+    typeof endpoint95,
+    typeof endpoint96,
+    typeof endpoint97,
+    typeof endpoint98,
+];
+
+const endpoints: Endpoints = [
+    endpoint0,
+    endpoint1,
+    endpoint2,
+    endpoint3,
+    endpoint4,
+    endpoint5,
+    endpoint6,
+    endpoint7,
+    endpoint8,
+    endpoint9,
+    endpoint10,
+    endpoint11,
+    endpoint12,
+    endpoint13,
+    endpoint14,
+    endpoint15,
+    endpoint16,
+    endpoint17,
+    endpoint18,
+    endpoint19,
+    endpoint20,
+    endpoint21,
+    endpoint22,
+    endpoint23,
+    endpoint24,
+    endpoint25,
+    endpoint26,
+    endpoint27,
+    endpoint28,
+    endpoint29,
+    endpoint30,
+    endpoint31,
+    endpoint32,
+    endpoint33,
+    endpoint34,
+    endpoint35,
+    endpoint36,
+    endpoint37,
+    endpoint38,
+    endpoint39,
+    endpoint40,
+    endpoint41,
+    endpoint42,
+    endpoint43,
+    endpoint44,
+    endpoint45,
+    endpoint46,
+    endpoint47,
+    endpoint48,
+    endpoint49,
+    endpoint50,
+    endpoint51,
+    endpoint52,
+    endpoint53,
+    endpoint54,
+    endpoint55,
+    endpoint56,
+    endpoint57,
+    endpoint58,
+    endpoint59,
+    endpoint60,
+    endpoint61,
+    endpoint62,
+    endpoint63,
+    endpoint64,
+    endpoint65,
+    endpoint66,
+    endpoint67,
+    endpoint68,
+    endpoint69,
+    endpoint70,
+    endpoint71,
+    endpoint72,
+    endpoint73,
+    endpoint74,
+    endpoint75,
+    endpoint76,
+    endpoint77,
+    endpoint78,
+    endpoint79,
+    endpoint80,
+    endpoint81,
+    endpoint82,
+    endpoint83,
+    endpoint84,
+    endpoint85,
+    endpoint86,
+    endpoint87,
+    endpoint88,
+    endpoint89,
+    endpoint90,
+    endpoint91,
+    endpoint92,
+    endpoint93,
+    endpoint94,
+    endpoint95,
+    endpoint96,
+    endpoint97,
+    endpoint98,
+];
+
+export const api: ZodiosInstance<Endpoints> = new Zodios('/api', endpoints);
+
+export function createApiClient(
+    baseUrl: string,
+    options?: ZodiosOptions
+): ZodiosInstance<Endpoints> {
     return new Zodios(baseUrl, endpoints, options);
 }
