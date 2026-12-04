@@ -761,6 +761,8 @@ class TimeEntryController extends Controller
      *
      * @operationId updateMultipleTimeEntries
      *
+     * @response array{success: array<string>, error: array<string>}
+     *
      * @throws AuthorizationException
      */
     public function updateMultiple(Organization $organization, TimeEntryUpdateMultipleRequest $request): JsonResponse
@@ -927,6 +929,8 @@ class TimeEntryController extends Controller
      * @throws AuthorizationException
      *
      * @operationId deleteTimeEntries
+     *
+     * @response array{success: array<string>, error: array<string>}
      */
     public function destroyMultiple(Organization $organization, TimeEntryDestroyMultipleRequest $request): JsonResponse
     {

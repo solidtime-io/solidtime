@@ -33,7 +33,7 @@ class GoalCollection extends ResourceCollection
     /**
      * Transform the resource collection into an array.
      *
-     * @return array<array<string, string|bool|int|null|array<string, string|bool|int|null|array<int, string>>>>
+     * @return array<array<string, string|bool|int|null|\BackedEnum|array<string, string|bool|int|null|\BackedEnum|array<int, string>>>>
      */
     public function toArray(Request $request): array
     {

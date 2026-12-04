@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources\V1\TimeEntry;
 
+use App\Enums\TimeEntryType;
 use App\Http\Resources\V1\BaseResource;
 use App\Models\TimeEntry;
 use Illuminate\Http\Request;
@@ -16,7 +17,7 @@ class TimeEntryResource extends BaseResource
     /**
      * Transform the resource into an array.
      *
-     * @return array<string, string|bool|int|null|array<string>>
+     * @return array<string, string|bool|int|null|TimeEntryType|array<string>>
      */
     public function toArray(Request $request): array
     {
@@ -43,12 +44,14 @@ class TimeEntryResource extends BaseResource
             'organization_id' => $this->resource->organization_id,
             /** ID of user */
             'user_id' => $this->resource->user_id,
+            /** ID of the organization member the time entry belongs to */
+            'member_id' => $this->resource->member_id,
             /** List of tag IDs */
             'tags' => $this->resource->tags ?? [],
             /** Whether time entry is billable */
             'billable' => $this->resource->billable,
             /** Type of the time entry (`work` time or a `break`) */
-            'type' => $this->resource->type->value,
+            'type' => $this->resource->type,
         ];
     }
 }

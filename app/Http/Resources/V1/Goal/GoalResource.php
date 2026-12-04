@@ -26,7 +26,7 @@ class GoalResource extends BaseResource
     /**
      * Transform the resource into an array.
      *
-     * @return array<string, string|bool|int|null|array<string, string|bool|int|null|array<int, string>>>
+     * @return array<string, string|bool|int|null|\BackedEnum|array<string, string|bool|int|null|\BackedEnum|array<int, string>>>
      */
     public function toArray(Request $request): array
     {
@@ -36,13 +36,13 @@ class GoalResource extends BaseResource
             /** Name */
             'name' => $this->resource->name,
             /** personal: a goal a member set for themselves, organization: a goal of the organization (team goals extension) */
-            'type' => $this->resource->type->value,
+            'type' => $this->resource->type,
             /** Whether the goal is reached with "at least" or "less than" the target time (at_least, less_than) */
-            'comparison' => $this->resource->comparison->value,
+            'comparison' => $this->resource->comparison,
             /** Target time in seconds */
             'target_seconds' => $this->resource->target_seconds,
             /** Recurring time frame (day, week, month) */
-            'period' => $this->resource->period->value,
+            'period' => $this->resource->period,
             /** ID of the member whose time entries count towards the goal, null if every member counts */
             'member_id' => $this->resource->member_id,
             /** Name of the member whose time entries count towards the goal, null if every member counts */
@@ -50,7 +50,7 @@ class GoalResource extends BaseResource
             /** Timezone that defines the periods of the goal */
             'timezone' => $this->resource->timezone,
             /** Week start that defines weekly periods */
-            'week_start' => $this->resource->week_start->value,
+            'week_start' => $this->resource->week_start,
             /** Whether the goal is archived */
             'is_archived' => $this->resource->is_archived,
             'filters' => [
@@ -63,13 +63,13 @@ class GoalResource extends BaseResource
                 /** @var array<string>|null $tag_ids Filter by tag IDs, tag IDs are OR combined */
                 'tag_ids' => $this->resource->filters->tagIds?->toArray(),
                 /** Tag match type (contains, not_contains) */
-                'tag_match_type' => $this->resource->filters->tagMatchType?->value,
+                'tag_match_type' => $this->resource->filters->tagMatchType,
                 /** @var array<string>|null $client_ids Filter by client IDs, client IDs are OR combined */
                 'client_ids' => $this->resource->filters->clientIds?->toArray(),
                 /** Filter by billable status */
                 'billable' => $this->resource->filters->billable,
                 /** Filter by time entry type (work, break) */
-                'time_entry_type' => $this->resource->filters->timeEntryType?->value,
+                'time_entry_type' => $this->resource->filters->timeEntryType,
             ],
             'progress' => [
                 /** Start of the current period (inclusive) */
@@ -79,7 +79,7 @@ class GoalResource extends BaseResource
                 /** Seconds tracked in the current period that match the filters, incl. the running time entry */
                 'tracked_seconds' => $this->progress->trackedSeconds,
                 /** Status in the current period (in_progress, achieved, on_track, exceeded) */
-                'status' => $this->progress->status->value,
+                'status' => $this->progress->status,
             ],
             /** Date when the goal was created */
             'created_at' => $this->formatDateTime($this->resource->created_at),
