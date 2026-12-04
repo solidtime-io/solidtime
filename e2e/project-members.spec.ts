@@ -250,3 +250,20 @@ test('test that clearing billable rate reverts to project default', async ({ pag
         page.getByTestId('project_member_table').getByRole('row').first().getByText('--')
     ).toBeVisible();
 });
+
+test('test that a project member can be removed from the project', async ({ page, ctx }) => {
+    const projectName = 'Remove Member Project ' + Math.floor(1 + Math.random() * 10000);
+    await createProjectWithMemberViaApi(ctx, page, projectName);
+
+    await page.getByRole('button', { name: 'Actions for Project Member John Doe' }).click();
+    await Promise.all([
+        page.getByRole('menuitem', { name: 'Delete Project Member John Doe' }).click(),
+        page.waitForResponse(
+            (response) =>
+                response.url().includes('/project-members/') &&
+                response.request().method() === 'DELETE' &&
+                response.status() === 204
+        ),
+    ]);
+    await expect(page.getByTestId('project_member_table').getByText('John Doe')).toHaveCount(0);
+});

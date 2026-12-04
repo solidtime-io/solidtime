@@ -21,7 +21,7 @@ const props = defineProps<{
 const { members } = useMembersQuery();
 
 const currentMember = computed(() => {
-    return members.value.find((member) => member.id === props.projectMember.user_id);
+    return members.value.find((member) => member.id === props.projectMember.member_id);
 });
 </script>
 

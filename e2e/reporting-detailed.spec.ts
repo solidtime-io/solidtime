@@ -822,3 +822,26 @@ test.describe('Reporting Detailed Pagination', () => {
         await expect(page.getByRole('button', { name: 'Next Page' })).toHaveCount(0);
     });
 });
+
+test('test that CSV export of the detailed view returns a download', async ({ page, ctx }) => {
+    const projectName = 'Detailed Export ' + Math.floor(Math.random() * 10000);
+    const project = await createProjectViaApi(ctx, { name: projectName });
+    await createTimeEntryViaApi(ctx, {
+        description: `Entry for ${projectName}`,
+        duration: '1h',
+        projectId: project.id,
+    });
+
+    await goToReportingDetailed(page);
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    const [exportResponse] = await Promise.all([
+        page.waitForResponse(
+            (response) =>
+                response.url().includes('/time-entries/export') && response.status() === 200
+        ),
+        page.getByRole('menuitem', { name: /Export as CSV/i }).click(),
+    ]);
+
+    expect((await exportResponse.json()).download_url).toBeTruthy();
+    await expect(page.getByText('Export Successful!')).toBeVisible();
+});
