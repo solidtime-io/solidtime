@@ -9,7 +9,7 @@
     },
     "Invoicing": {
         "repository": "solidtime-io/extension-invoicing",
-        "ref": "v0.0.15"
+        "ref": "313cdc77722c4dc1606105bac4d4f83cc0d8de65"
     },
     "Auditing": {
         "repository": "solidtime-io/extension-auditing",
