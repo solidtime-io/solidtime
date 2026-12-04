@@ -1,0 +1,99 @@
+import { makeEndpoint, Zodios, type ZodiosInstance, type ZodiosOptions } from "@zodios/core";
+import { z } from "zod";
+
+{{#if imports}}
+{{#each imports}}
+import { {{{@key}}} } from "./{{{this}}}"
+{{/each}}
+{{/if}}
+
+
+{{#if types}}
+{{#each types}}
+{{{this}}};
+{{/each}}
+{{/if}}
+
+{{#each schemas}}
+const {{@key}}{{#if (lookup ../emittedType @key)}}: z.ZodType<{{@key}}>{{/if}} = {{{this}}};
+{{/each}}
+
+{{#ifNotEmptyObj schemas}}
+export const schemas = {
+{{#each schemas}}
+	{{@key}},
+{{/each}}
+};
+{{/ifNotEmptyObj}}
+
+{{#each endpoints}}
+const endpoint{{@index}} = makeEndpoint({
+		method: "{{method}}",
+		path: "{{path}}",
+		{{#if @root.options.withAlias}}
+		{{#if alias}}
+		alias: "{{alias}}",
+		{{/if}}
+		{{/if}}
+		{{#if description}}
+		description: `{{description}}`,
+		{{/if}}
+		{{#if requestFormat}}
+		requestFormat: "{{requestFormat}}",
+		{{/if}}
+		{{#if parameters}}
+		parameters: [
+			{{#each parameters}}
+			{
+				name: "{{name}}",
+				{{#if description}}
+				description: `{{description}}`,
+				{{/if}}
+				{{#if type}}
+				type: "{{type}}",
+				{{/if}}
+				schema: {{{schema}}}
+			},
+			{{/each}}
+		],
+		{{/if}}
+		response: {{{response}}},
+		{{#if errors.length}}
+		errors: [
+			{{#each errors}}
+			{
+				{{#ifeq status "default" }}
+				status: "default",
+				{{else}}
+				status: {{status}},
+				{{/ifeq}}
+				{{#if description}}
+				description: `{{description}}`,
+				{{/if}}
+				schema: {{{schema}}}
+			},
+			{{/each}}
+		]
+		{{/if}}
+});
+
+{{/each}}
+// One const per endpoint keeps each emitted declaration small; a single
+// makeApi([...]) tuple exceeds what TypeScript can serialize (TS7056).
+type Endpoints = [
+{{#each endpoints}}
+	typeof endpoint{{@index}},
+{{/each}}
+];
+
+const endpoints: Endpoints = [
+{{#each endpoints}}
+	endpoint{{@index}},
+{{/each}}
+];
+
+export const {{options.apiClientName}}: ZodiosInstance<Endpoints> = new Zodios({{#if options.baseUrl}}"{{options.baseUrl}}", {{/if}}endpoints);
+
+export function createApiClient(baseUrl: string, options?: ZodiosOptions): ZodiosInstance<Endpoints> {
+    return new Zodios(baseUrl, endpoints, options);
+}
