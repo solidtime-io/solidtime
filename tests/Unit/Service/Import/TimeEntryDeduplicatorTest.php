@@ -9,6 +9,7 @@ use App\Models\Member;
 use App\Models\Organization;
 use App\Models\Project;
 use App\Models\TimeEntry;
+use App\Models\User;
 use App\Service\Import\TimeEntryDeduplicator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -197,7 +198,8 @@ class TimeEntryDeduplicatorTest extends TestCase
         $queryLog = DB::getQueryLog();
 
         // Assert
-        $this->assertCount(3, $queryLog);
+        // One query for the member groups and one per member month
+        $this->assertCount(4, $queryLog);
     }
 
     public function test_only_loads_time_entries_of_the_member(): void
@@ -215,5 +217,29 @@ class TimeEntryDeduplicatorTest extends TestCase
 
         // Assert
         $this->assertSame([false, true], $results);
+    }
+
+    public function test_matches_time_entries_of_members_with_the_same_email(): void
+    {
+        // Arrange
+        // The importers map users by email, so both members are merged into one member when the data is imported
+        $placeholder = User::factory()->placeholder()->create(['email' => 'peter@example.com']);
+        $placeholderMember = Member::factory()->forUser($placeholder)->forOrganization($this->organization)->create();
+        $user = User::factory()->create(['email' => 'Peter@example.com']);
+        $userMember = Member::factory()->forUser($user)->forOrganization($this->organization)->create();
+        $this->makeTimeEntry(attributes: ['member_id' => $placeholderMember->getKey(), 'user_id' => $placeholder->getKey()])->save();
+        $this->makeTimeEntry(attributes: ['member_id' => $userMember->getKey(), 'user_id' => $user->getKey()])->save();
+        $deduplicator = new TimeEntryDeduplicator($this->organization->getKey());
+
+        // Act
+        $results = [
+            $deduplicator->claimExisting($this->makeTimeEntry(attributes: ['member_id' => $userMember->getKey()])),
+            $deduplicator->claimExisting($this->makeTimeEntry(attributes: ['member_id' => $userMember->getKey()])),
+            $deduplicator->claimExisting($this->makeTimeEntry(attributes: ['member_id' => $userMember->getKey()])),
+            $deduplicator->claimExisting($this->makeTimeEntry()),
+        ];
+
+        // Assert
+        $this->assertSame([true, true, false, false], $results);
     }
 }
