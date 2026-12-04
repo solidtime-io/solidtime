@@ -28,6 +28,20 @@ We also have an examples repository [here](https://github.com/solidtime-io/self-
 
 If you do not want to self-host solidtime or try it out you can sign up for [solidtime cloud](https://www.solidtime.io/)
 
+## Local Development
+
+The local development environment runs on [Laravel Sail](https://laravel.com/docs/sail) behind a Traefik reverse proxy (see `docker-compose.yml`). Copy `.env.example` to `.env` and start it with `./vendor/bin/sail up -d`. With the default `NGINX_HOST_NAME=solidtime.test` these services are available:
+
+| Service | URL |
+| --- | --- |
+| solidtime | https://solidtime.test |
+| Mailpit (emails) | https://mail.solidtime.test |
+| RustFS S3 API (file storage) | https://storage.solidtime.test |
+| RustFS admin console | https://storage-management.solidtime.test (login: `sail` / `password`) |
+| Playwright UI | https://playwright.solidtime.test |
+
+File storage uses [RustFS](https://rustfs.com), an S3-compatible object storage. The `rustfs-create-bucket` service creates the public `local` bucket on startup.
+
 ## Issues & Feature Requests
 
 If you 
