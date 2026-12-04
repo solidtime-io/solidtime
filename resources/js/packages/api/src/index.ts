@@ -1,114 +1,129 @@
-import type {
-    ApiOf,
-    ZodiosResponseByAlias,
-    ZodiosBodyByAlias,
-    ZodiosQueryParamsByAlias,
-} from '@zodios/core';
-import { createApiClient } from './openapi.json.client';
+import {
+    createApiClient,
+    type ApiBody,
+    type ApiClient,
+    type ApiQueries,
+    type ApiResponse,
+} from './client';
+import { apiAxios } from './mutator';
 
-export type SolidTimeApi = ApiOf<typeof api>;
+export type {
+    ApiAlias,
+    ApiBody,
+    ApiClient,
+    ApiClientOptions,
+    ApiOperation,
+    ApiPathParams,
+    ApiQueries,
+    ApiRequestConfig,
+    ApiResponse,
+} from './client';
+export { apiAxios, apiRequest, type ApiRequestOptions } from './mutator';
 
-export type InvitationsIndexResponse = ZodiosResponseByAlias<SolidTimeApi, 'getInvitations'>;
+/** Functions per operation, e.g. `getProjects({ organization }, { archived: 'false' })` */
+export * from './generated/endpoints';
 
-export type CreateInvitationBody = ZodiosBodyByAlias<SolidTimeApi, 'invite'>;
+/** All schemas of the OpenAPI spec, e.g. `Schemas.TimeEntryResource` */
+export type * as Schemas from './generated/endpoints.schemas';
+
+/** @deprecated Was the Zodios API definition, use `ApiClient` or `ApiResponse<'getProjects'>` instead */
+export type SolidTimeApi = ApiClient;
+
+export type InvitationsIndexResponse = ApiResponse<'getInvitations'>;
+
+export type CreateInvitationBody = ApiBody<'invite'>;
 
 export type Invitation = InvitationsIndexResponse['data'][0];
 
-export type TimeEntryResponse = ZodiosResponseByAlias<SolidTimeApi, 'getTimeEntries'>;
+export type TimeEntryResponse = ApiResponse<'getTimeEntries'>;
 export type TimeEntry = TimeEntryResponse['data'][0];
 export type TimeEntryType = TimeEntry['type'];
 
-export type CreateTimeEntryBody = ZodiosBodyByAlias<SolidTimeApi, 'createTimeEntry'>;
+export type CreateTimeEntryBody = ApiBody<'createTimeEntry'>;
 
-export type UpdateMultipleTimeEntriesBody = ZodiosBodyByAlias<
-    SolidTimeApi,
-    'updateMultipleTimeEntries'
->;
+export type UpdateMultipleTimeEntriesBody = ApiBody<'updateMultipleTimeEntries'>;
 
 export type UpdateMultipleTimeEntriesChangeset = UpdateMultipleTimeEntriesBody['changes'];
 
-export type ProjectResponse = ZodiosResponseByAlias<SolidTimeApi, 'getProjects'>;
+export type ProjectResponse = ApiResponse<'getProjects'>;
 export type Project = ProjectResponse['data'][0];
 
-export type CreateProjectBody = ZodiosBodyByAlias<SolidTimeApi, 'createProject'>;
+export type CreateProjectBody = ApiBody<'createProject'>;
 
-export type UpdateProjectBody = ZodiosBodyByAlias<SolidTimeApi, 'updateProject'>;
+export type UpdateProjectBody = ApiBody<'updateProject'>;
 
-export type ProjectMemberResponse = ZodiosResponseByAlias<SolidTimeApi, 'getProjectMembers'>;
+export type ProjectMemberResponse = ApiResponse<'getProjectMembers'>;
 
-export type CreateProjectMemberBody = ZodiosBodyByAlias<SolidTimeApi, 'createProjectMember'>;
+export type CreateProjectMemberBody = ApiBody<'createProjectMember'>;
 
-export type UpdateProjectMemberBody = ZodiosBodyByAlias<SolidTimeApi, 'updateProjectMember'>;
+export type UpdateProjectMemberBody = ApiBody<'updateProjectMember'>;
 
 export type ProjectMember = ProjectMemberResponse['data'][0];
 
-export type CreateTaskBody = ZodiosBodyByAlias<SolidTimeApi, 'createTask'>;
+export type CreateTaskBody = ApiBody<'createTask'>;
 
-export type CreateClientBody = ZodiosBodyByAlias<SolidTimeApi, 'createClient'>;
-export type UpdateClientBody = ZodiosBodyByAlias<SolidTimeApi, 'updateClient'>;
+export type CreateClientBody = ApiBody<'createClient'>;
+export type UpdateClientBody = ApiBody<'updateClient'>;
 
-export type TagIndexResponse = ZodiosResponseByAlias<SolidTimeApi, 'getTags'>;
+export type TagIndexResponse = ApiResponse<'getTags'>;
 export type Tag = TagIndexResponse['data'][0];
 
-export type TaskIndexResponse = ZodiosResponseByAlias<SolidTimeApi, 'getTasks'>;
+export type TaskIndexResponse = ApiResponse<'getTasks'>;
 export type Task = TaskIndexResponse['data'][0];
 
-export type UpdateTaskBody = ZodiosBodyByAlias<SolidTimeApi, 'updateTask'>;
+export type UpdateTaskBody = ApiBody<'updateTask'>;
 
-export type ClientIndexResponse = ZodiosResponseByAlias<SolidTimeApi, 'getClients'>;
+export type ClientIndexResponse = ApiResponse<'getClients'>;
 export type Client = ClientIndexResponse['data'][0];
 
-export type MemberIndexResponse = ZodiosResponseByAlias<SolidTimeApi, 'getMembers'>;
+export type MemberIndexResponse = ApiResponse<'getMembers'>;
 export type Member = MemberIndexResponse['data'][0];
 
-export type UpdateMemberBody = ZodiosBodyByAlias<SolidTimeApi, 'updateMember'>;
+export type UpdateMemberBody = ApiBody<'updateMember'>;
 
-export type InviteMemberBody = ZodiosBodyByAlias<SolidTimeApi, 'invite'>;
+export type InviteMemberBody = ApiBody<'invite'>;
 export type MemberRole = InviteMemberBody['role'];
 
-export type CreateTagBody = ZodiosBodyByAlias<SolidTimeApi, 'createTag'>;
-export type UpdateTagBody = ZodiosBodyByAlias<SolidTimeApi, 'updateTag'>;
+export type CreateTagBody = ApiBody<'createTag'>;
+export type UpdateTagBody = ApiBody<'updateTag'>;
 
-export type ImportType = ZodiosResponseByAlias<SolidTimeApi, 'getImporters'>['data'][0];
-export type ImportReport = ZodiosResponseByAlias<SolidTimeApi, 'importData'>;
+export type ImportType = ApiResponse<'getImporters'>['data'][0];
+export type ImportReport = ApiResponse<'importData'>;
 
-export type ReportingResponse = ZodiosResponseByAlias<SolidTimeApi, 'getAggregatedTimeEntries'>;
+export type ReportingResponse = ApiResponse<'getAggregatedTimeEntries'>;
 
 export type AggregatedTimeEntries = ReportingResponse['data'];
 export type GroupedDataEntries = ReportingResponse['data']['grouped_data'];
 
-export type TimeEntriesQueryParams = ZodiosQueryParamsByAlias<SolidTimeApi, 'getTimeEntries'>;
+export type TimeEntriesQueryParams = ApiQueries<'getTimeEntries'>;
 
-export type AggregatedTimeEntriesQueryParams = ZodiosQueryParamsByAlias<
-    SolidTimeApi,
-    'getAggregatedTimeEntries'
-> & {
+export type AggregatedTimeEntriesQueryParams = ApiQueries<'getAggregatedTimeEntries'> & {
     start: string;
     end: string;
     rounding_type?: string;
     rounding_minutes?: number;
 };
 
-export type OrganizationResponse = ZodiosResponseByAlias<SolidTimeApi, 'getOrganization'>;
+export type OrganizationResponse = ApiResponse<'getOrganization'>;
 
-export type Organization = ZodiosResponseByAlias<SolidTimeApi, 'getOrganization'>['data'];
+export type Organization = ApiResponse<'getOrganization'>['data'];
 
-export type UpdateOrganizationBody = ZodiosBodyByAlias<SolidTimeApi, 'updateOrganization'>;
+export type UpdateOrganizationBody = ApiBody<'updateOrganization'>;
 
-export type MyMemberships = ZodiosResponseByAlias<SolidTimeApi, 'getMyMemberships'>['data'];
+export type MyMemberships = ApiResponse<'getMyMemberships'>['data'];
 
 export type MyMembership = MyMemberships[0];
 
-export type OrganizationExportResponse = ZodiosResponseByAlias<SolidTimeApi, 'exportOrganization'>;
+export type OrganizationExportResponse = ApiResponse<'exportOrganization'>;
 
-export type ReportIndexResponse = ZodiosResponseByAlias<SolidTimeApi, 'getReports'>;
+export type ReportIndexResponse = ApiResponse<'getReports'>;
 
-export type CreateReportBody = ZodiosBodyByAlias<SolidTimeApi, 'createReport'>;
-export type UpdateReportBody = ZodiosBodyByAlias<SolidTimeApi, 'updateReport'>;
+export type CreateReportBody = ApiBody<'createReport'>;
+export type UpdateReportBody = ApiBody<'updateReport'>;
 export type CreateReportBodyProperties = CreateReportBody['properties'];
 export type Report = ReportIndexResponse['data'][0];
 
-export type GoalIndexResponse = ZodiosResponseByAlias<SolidTimeApi, 'getGoals'>;
+export type GoalIndexResponse = ApiResponse<'getGoals'>;
 export type Goal = GoalIndexResponse['data'][0];
 export type GoalFilters = Goal['filters'];
 export type GoalProgress = Goal['progress'];
@@ -118,36 +133,33 @@ export type GoalType = Goal['type'];
 export type GoalWeekStart = Goal['week_start'];
 export type Weekday = GoalWeekStart;
 export type GoalStatus = GoalProgress['status'];
-export type CreateGoalBody = ZodiosBodyByAlias<SolidTimeApi, 'createGoal'>;
-export type UpdateGoalBody = ZodiosBodyByAlias<SolidTimeApi, 'updateGoal'>;
+export type CreateGoalBody = ApiBody<'createGoal'>;
+export type UpdateGoalBody = ApiBody<'updateGoal'>;
 
-export type ApiTokenIndexResponse = ZodiosResponseByAlias<SolidTimeApi, 'getApiTokens'>;
+export type ApiTokenIndexResponse = ApiResponse<'getApiTokens'>;
 
-export type CreateApiTokenBody = ZodiosBodyByAlias<SolidTimeApi, 'createApiToken'>;
+export type CreateApiTokenBody = ApiBody<'createApiToken'>;
 export type ApiToken = ApiTokenIndexResponse['data'][0];
 
-export type DetailedInvoiceResponse = ZodiosResponseByAlias<SolidTimeApi, 'getInvoice'>;
+export type DetailedInvoiceResponse = ApiResponse<'getInvoice'>;
 
 export type DetailedInvoice = DetailedInvoiceResponse['data'];
 
-export type InvoiceIndexEntry = ZodiosResponseByAlias<SolidTimeApi, 'getInvoices'>['data'][0];
-export type InvoiceRecipient = ZodiosResponseByAlias<
-    SolidTimeApi,
-    'getInvoiceRecipients'
->['data'][0];
-export type InvoiceRecipientBody = ZodiosBodyByAlias<SolidTimeApi, 'createInvoiceRecipient'>;
+export type InvoiceIndexEntry = ApiResponse<'getInvoices'>['data'][0];
+export type InvoiceRecipient = ApiResponse<'getInvoiceRecipients'>['data'][0];
+export type InvoiceRecipientBody = ApiBody<'createInvoiceRecipient'>;
 
-export type UpdateInvoiceSettings = ZodiosBodyByAlias<SolidTimeApi, 'updateInvoiceSettings'>;
+export type UpdateInvoiceSettings = ApiBody<'updateInvoiceSettings'>;
 
-export type CreateInvoiceBody = ZodiosBodyByAlias<SolidTimeApi, 'createInvoice'>;
+export type CreateInvoiceBody = ApiBody<'createInvoice'>;
 
-export type UpdateInvoiceBody = ZodiosBodyByAlias<SolidTimeApi, 'updateInvoice'>;
+export type UpdateInvoiceBody = ApiBody<'updateInvoice'>;
 
-export type User = ZodiosResponseByAlias<SolidTimeApi, 'getMe'>['data'];
-export type UpdateUserBody = ZodiosBodyByAlias<SolidTimeApi, 'updateUser'>;
-export type DeleteUserBody = ZodiosBodyByAlias<SolidTimeApi, 'deleteUser'>;
-export type DeleteOrganizationBody = ZodiosBodyByAlias<SolidTimeApi, 'deleteOrganization'>;
+export type User = ApiResponse<'getMe'>['data'];
+export type UpdateUserBody = ApiBody<'updateUser'>;
+export type DeleteUserBody = ApiBody<'deleteUser'>;
+export type DeleteOrganizationBody = ApiBody<'deleteOrganization'>;
 
-const api: ReturnType<typeof createApiClient> = createApiClient('/api', { validate: 'none' });
+const api: ApiClient = createApiClient('/api', { axiosInstance: apiAxios });
 
 export { createApiClient, api };

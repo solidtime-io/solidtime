@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios';
-import { createApiClient } from '@/packages/api/src/openapi.json.client';
+import { createApiClient } from '@/packages/api/src';
 import { withAuthentication } from './apiClient';
 
 function respond(config: InternalAxiosRequestConfig, status: number, data: unknown = {}) {

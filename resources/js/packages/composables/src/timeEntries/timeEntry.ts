@@ -8,6 +8,7 @@ export const emptyTimeEntry = {
     id: '',
     description: null,
     user_id: '',
+    member_id: '',
     start: '',
     end: null,
     duration: null,

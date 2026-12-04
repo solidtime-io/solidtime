@@ -19,6 +19,7 @@ const emptyTimeEntry = {
     id: '',
     description: '',
     user_id: '',
+    member_id: '',
     start: '',
     end: null,
     duration: null,
