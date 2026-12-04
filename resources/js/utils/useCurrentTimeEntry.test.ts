@@ -17,6 +17,7 @@ function timeEntry(id: string, start: string, type: 'work' | 'break'): TimeEntry
         task_id: null,
         organization_id: 'organization-1',
         user_id: 'user-1',
+        member_id: 'member-1',
         tags: [],
         billable: false,
         type,

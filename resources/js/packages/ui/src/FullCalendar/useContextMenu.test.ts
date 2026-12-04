@@ -15,6 +15,7 @@ function breakEntry(): TimeEntry {
         task_id: null,
         organization_id: 'organization-1',
         user_id: 'user-1',
+        member_id: 'member-1',
         tags: [],
         billable: false,
         type: 'break',

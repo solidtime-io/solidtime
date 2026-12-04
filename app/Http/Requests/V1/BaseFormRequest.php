@@ -41,8 +41,9 @@ class BaseFormRequest extends FormRequest
     protected function taskBelongsToProjectRule(?Organization $organization, string $projectKey): ConditionalRules
     {
         if ($organization === null) {
-            // The rules are also evaluated without a bound route (e.g. during API docs generation), so there is no organization yet
-            return Rule::when(false, []);
+            // The rules are also evaluated without a bound route (e.g. during API docs generation), so there is no organization yet.
+            // The rule is never applied, but Scramble documents a conditional without any rules as an empty `anyOf`
+            return Rule::when(false, ['uuid']);
         }
 
         $projectId = $this->input($projectKey);

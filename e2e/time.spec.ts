@@ -1958,13 +1958,15 @@ test('test that mass deleting time entries works', async ({ page, ctx }) => {
     await expect(entryRow).toBeVisible();
 
     // Click delete button in mass action bar (no confirmation dialog)
-    await Promise.all([
+    const [deleteResponse] = await Promise.all([
         page.waitForResponse(
             (response) =>
                 response.url().includes('/time-entries') && response.request().method() === 'DELETE'
         ),
         page.getByRole('button', { name: 'Delete' }).click(),
     ]);
+    // Laravel expects array query params as ids[]=...
+    expect(decodeURIComponent(deleteResponse.url())).toContain('ids[]=');
 
     // Verify the time entry is no longer visible
     await expect(entryRow).not.toBeVisible();

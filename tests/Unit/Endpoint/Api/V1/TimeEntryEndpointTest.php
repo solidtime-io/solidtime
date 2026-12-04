@@ -2833,6 +2833,7 @@ class TimeEntryEndpointTest extends ApiEndpointTestAbstract
 
         // Assert
         $response->assertStatus(201);
+        $response->assertJsonPath('data.member_id', $otherMember->getKey());
         $this->assertDatabaseHas(TimeEntry::class, [
             'id' => $response->json('data.id'),
             'user_id' => $otherUser->getKey(),
