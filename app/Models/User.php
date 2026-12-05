@@ -185,6 +185,15 @@ class User extends Authenticatable implements AuditableContract, FilamentUser, M
         $this->notify(new ResetPassword($token));
     }
 
+    /**
+     * Passwordless (SSO-only) users have no hash; Laravel rejects remember-me cookies of users without one, so
+     * they get an empty string, which no password ever matches.
+     */
+    public function getAuthPassword(): string
+    {
+        return is_string($this->password) ? $this->password : '';
+    }
+
     public function hasLocalPassword(): bool
     {
         return is_string($this->password) && $this->password !== '';
