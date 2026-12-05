@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Providers\Filament\AdminPanelProvider;
 use Filament\Panel;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Hash;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 #[CoversClass(User::class)]
@@ -282,5 +283,18 @@ class UserModelTest extends ModelTestAbstract
             [$authCode->getKey()],
             $authCodesRel->pluck('id')->toArray()
         );
+    }
+
+    public function test_passwordless_user_has_an_empty_auth_password_that_no_password_matches(): void
+    {
+        // Arrange
+        $user = User::factory()->create(['password' => null]);
+
+        // Act
+        $authPassword = $user->getAuthPassword();
+
+        // Assert
+        $this->assertSame('', $authPassword);
+        $this->assertFalse(Hash::check('', $authPassword));
     }
 }
