@@ -7,10 +7,13 @@ namespace App\Http\Controllers\Web;
 use App\Models\User;
 use App\Service\AppSessionService;
 use App\Service\IdentityConfirmationService;
+use Illuminate\Auth\SessionGuard;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Actions\ConfirmPassword;
 
@@ -41,6 +44,8 @@ class OtherBrowserSessionsController extends Controller
                 ]);
             }
 
+            $this->rotateRememberToken($request, $guard, $user);
+
             return back(303);
         }
 
@@ -60,5 +65,23 @@ class OtherBrowserSessionsController extends Controller
         $appSessionService->revokeAppSessions($user);
 
         return back(303);
+    }
+
+    /**
+     * Invalidates the remember-me cookies of other devices, which would otherwise sign them back in. Laravel does this
+     * by rehashing the password, which these users don't have. This device gets a cookie with the new token if it had one.
+     */
+    protected function rotateRememberToken(Request $request, StatefulGuard $guard, User $user): void
+    {
+        $user->setRememberToken($token = Str::random(60));
+        $user->timestamps = false;
+        $user->save();
+
+        if ($guard instanceof SessionGuard && $request->cookies->has($guard->getRecallerName())) {
+            Cookie::queue(Cookie::forever(
+                $guard->getRecallerName(),
+                $user->getAuthIdentifier().'|'.$token.'|'.$guard->hashPasswordForCookie($user->getAuthPassword())
+            ));
+        }
     }
 }
