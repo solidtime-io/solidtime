@@ -747,7 +747,11 @@ test.describe('Reporting Detailed Pagination', () => {
         );
 
         await goToReportingDetailed(page);
-        await expect(page.getByText(descriptions[0]!).first()).toBeVisible({
+        // All entries have the same start, so their order (and which ones land on page 1) is decided by their
+        // random IDs: wait for any of them instead of a specific one
+        await expect(
+            page.getByText(new RegExp(`ReportPagEntry \\d{2} ${seed}`)).first()
+        ).toBeVisible({
             timeout: 10000,
         });
 
