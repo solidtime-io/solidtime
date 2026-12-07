@@ -10,6 +10,7 @@ use App\Models\Passport\RefreshToken;
 use App\Models\Passport\Token;
 use App\Models\User;
 use App\Service\AuthenticationContract;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Mockery\MockInterface;
@@ -140,6 +141,35 @@ class OtherBrowserSessionsEndpointTest extends EndpointTestAbstract
         $this->assertNull($user->fresh()->password);
     }
 
+    public function test_passwordless_user_revoking_other_sessions_invalidates_their_remember_me_cookies(): void
+    {
+        config(['session.driver' => 'database']);
+        $user = User::factory()->withPersonalOrganization()->create(['password' => null]);
+        $otherDeviceRecaller = $this->recallerFor($user);
+        $this->actingAs($user);
+
+        $this->delete('/user/other-browser-sessions')->assertRedirect()->assertSessionHasNoErrors();
+
+        // Another device's cookie must not sign it back in once its session is gone.
+        Auth::forgetGuards();
+        $this->flushSession();
+        $this->withCookie(Auth::guard('web')->getRecallerName(), $otherDeviceRecaller)->get('/dashboard');
+        $this->assertGuest();
+    }
+
+    public function test_passwordless_user_revoking_other_sessions_keeps_this_device_remembered(): void
+    {
+        config(['session.driver' => 'database']);
+        $user = User::factory()->withPersonalOrganization()->create(['password' => null]);
+        $this->actingAs($user);
+
+        $response = $this->withCookie(Auth::guard('web')->getRecallerName(), $this->recallerFor($user))
+            ->delete('/user/other-browser-sessions');
+
+        $response->assertRedirect()->assertSessionHasNoErrors();
+        $response->assertCookie(Auth::guard('web')->getRecallerName(), $this->recallerFor($user->fresh()));
+    }
+
     public function test_user_with_a_disallowed_local_password_revokes_other_sessions_without_confirming(): void
     {
         config(['session.driver' => 'database']);
@@ -242,5 +272,13 @@ class OtherBrowserSessionsEndpointTest extends EndpointTestAbstract
         // Assert
         $response->assertSessionHasErrors('password');
         $this->assertFalse($desktopToken->fresh()->revoked);
+    }
+
+    // Laravel's remember-me cookie holds the user's id, remember token and password hash.
+    private function recallerFor(User $user): string
+    {
+        $guard = Auth::guard('web');
+
+        return $user->getKey().'|'.$user->getRememberToken().'|'.$guard->hashPasswordForCookie($user->getAuthPassword());
     }
 }
