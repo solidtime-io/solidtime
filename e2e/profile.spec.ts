@@ -786,7 +786,7 @@ test('test that logout other browser sessions shows an error when the password i
 }) => {
     await goToProfilePage(page);
 
-    await page.getByRole('button', { name: 'Log Out Other Browser Sessions' }).click();
+    await page.getByRole('button', { name: 'Log Out Other Sessions' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByPlaceholder('Password').fill('not-the-real-password');
     // Inertia validation errors redirect back instead of returning a 422.
