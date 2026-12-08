@@ -7,6 +7,7 @@ namespace App\Service;
 use App\Models\Passport\RefreshToken;
 use App\Models\Passport\Token;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 
@@ -46,7 +47,13 @@ class AppSessionService
         $tokenIds = Token::query()
             ->where('user_id', '=', $user->getKey())
             ->isApiToken($apiTokens)
-            ->where('revoked', '=', false)
+            // A revoked access token can still have a usable refresh token, e.g. after an admin revoked the access token
+            ->where(function (Builder $query): void {
+                $query->where('revoked', '=', false)
+                    ->orWhereHas('refreshToken', function (Builder $query): void {
+                        $query->where('revoked', '=', false);
+                    });
+            })
             ->pluck('id');
 
         foreach ($tokenIds->chunk(1000) as $chunk) {
