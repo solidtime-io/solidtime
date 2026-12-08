@@ -167,6 +167,26 @@ class OtherBrowserSessionsEndpointTest extends EndpointTestAbstract
         $this->delete('/user/other-browser-sessions')->assertSessionHasErrors('password');
     }
 
+    public function test_passwordless_logout_revokes_app_tokens_with_unsupported_session_storage(): void
+    {
+        // Arrange
+        config(['session.driver' => 'array']);
+        $user = User::factory()->create(['password' => null]);
+        $desktopClient = Client::factory()->desktopClient()->create();
+        $desktopToken = Token::factory()->forUser($user)->forClient($desktopClient)->create([
+            'expires_at' => now()->addDay(),
+        ]);
+        $this->actingAs($user);
+
+        // Act
+        $response = $this->delete('/user/other-browser-sessions');
+
+        // Assert
+        // Browser sessions can't be ended without the database driver, but apps are logged out anyway
+        $response->assertSessionHasErrors('password');
+        $this->assertTrue($desktopToken->fresh()->revoked);
+    }
+
     public function test_destroy_revokes_app_tokens_but_not_personal_access_tokens(): void
     {
         // Arrange
