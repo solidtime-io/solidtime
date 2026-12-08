@@ -126,6 +126,16 @@ export function canDeleteReport() {
 export function canViewAllTimeEntries() {
     return currentUserHasPermission('time-entries:view:all');
 }
+function canViewProjectTimeEntries() {
+    return currentUserHasPermission('time-entries:view:projects');
+}
+export function canViewOthersTimeEntries() {
+    return canViewAllTimeEntries() || canViewProjectTimeEntries();
+}
+// Project managers get the members of their projects and their team activity
+export function canListMembers() {
+    return canViewMembers() || canViewProjectTimeEntries();
+}
 export function canViewInvoices() {
     return currentUserHasPermission('invoices:view');
 }

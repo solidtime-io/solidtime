@@ -50,6 +50,7 @@ use Staudenmeir\EloquentJsonRelations\Relations\BelongsToJson;
  * @property-read Collection<int, Tag> $tagsRelation
  *
  * @method Builder<TimeEntry> hasTag(Tag $tag)
+ * @method Builder<TimeEntry> visibleByProjectManager(?Member $member)
  * @method static TimeEntryFactory factory()
  */
 class TimeEntry extends Model implements AuditableContract
@@ -201,6 +202,24 @@ class TimeEntry extends Model implements AuditableContract
     public function scopeHasTag(Builder $builder, Tag $tag): void
     {
         $builder->whereJsonContains('tags', $tag->getKey());
+    }
+
+    /**
+     * The member's own entries and all entries on projects the member is a project member of. No limit without a member.
+     *
+     * @param  Builder<TimeEntry>  $builder
+     */
+    public function scopeVisibleByProjectManager(Builder $builder, ?Member $member): void
+    {
+        if ($member === null) {
+            return;
+        }
+        // Note: a literal ID list gives the planner better estimates than a subquery
+        $projectIds = $member->projectMembers()->pluck('project_id');
+        $builder->where(function (Builder $builder) use ($member, $projectIds): void {
+            $builder->where('time_entries.member_id', '=', $member->getKey())
+                ->orWhereIn('time_entries.project_id', $projectIds);
+        });
     }
 
     /**

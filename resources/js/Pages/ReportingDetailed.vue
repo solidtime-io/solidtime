@@ -48,7 +48,7 @@ import type { ExportFormat } from '@/types/reporting';
 import { useNotificationsStore } from '@/utils/notification';
 import TimeEntryMassActionRow from '@/packages/ui/src/TimeEntry/TimeEntryMassActionRow.vue';
 import { isAllowedToPerformPremiumAction } from '@/utils/billing';
-import { canCreateProjects, canViewAllTimeEntries } from '@/utils/permissions';
+import { canCreateProjects, canViewOthersTimeEntries } from '@/utils/permissions';
 import ReportingExportModal from '@/Components/Common/Reporting/ReportingExportModal.vue';
 import ReportingFilterBar from '@/Components/Common/Reporting/ReportingFilterBar.vue';
 import { useTimeEntriesReportQuery } from '@/utils/useTimeEntriesReportQuery';
@@ -99,7 +99,7 @@ function getFilterAttributes() {
     };
     const params = {
         ...defaultParams,
-        member_id: !canViewAllTimeEntries() ? getCurrentMembershipId() : undefined,
+        member_id: !canViewOthersTimeEntries() ? getCurrentMembershipId() : undefined,
         member_ids: selectedMembers.value.length > 0 ? selectedMembers.value : undefined,
         project_ids: selectedProjects.value.length > 0 ? selectedProjects.value : undefined,
         task_ids: selectedTasks.value.length > 0 ? selectedTasks.value : undefined,

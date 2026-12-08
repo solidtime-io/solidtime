@@ -14,6 +14,11 @@ use Illuminate\Http\Request;
  */
 class MemberResource extends BaseResource
 {
+    public function __construct(Member $resource, private readonly bool $showBillableRate = true)
+    {
+        parent::__construct($resource);
+    }
+
     /**
      * Transform the resource into an array.
      *
@@ -35,7 +40,7 @@ class MemberResource extends BaseResource
             /** Placeholder user for imports, user might not really exist and does not know about this placeholder membership */
             'is_placeholder' => $this->resource->user->is_placeholder,
             /** Billable rate in cents per hour */
-            'billable_rate' => $this->resource->billable_rate,
+            'billable_rate' => $this->showBillableRate ? $this->resource->billable_rate : null,
         ];
     }
 }

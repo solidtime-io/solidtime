@@ -109,11 +109,28 @@ class TimeEntryController extends Controller
     }
 
     /**
+     * Returns the member whose projects limit the visible entries, or null if they are not limited.
+     *
+     * @throws AuthorizationException
+     */
+    private function viewScope(Organization $organization, ?Member $memberFilter): ?Member
+    {
+        if ($memberFilter !== null && $memberFilter->getKey() === $this->member($organization)->getKey()) {
+            $this->checkPermission($organization, 'time-entries:view:own');
+
+            return null;
+        }
+
+        return $this->projectManagerScope($organization, 'time-entries:view:all');
+    }
+
+    /**
      * Get time entries in organization
      *
      * Without a member filter this returns the time entries of all members of the organization (for users who may view all time entries, such as owners and admins), not only your own.
      * To get only your own time entries, pass your member ID as `member_id`. Your member ID is the `id` returned for this organization by `GET /v1/users/me/memberships`; it is not your user ID.
      * Users with the permission `time-entries:view:own` can only use this endpoint with their own member ID in the member_id filter.
+     * Users with the permission `time-entries:view:projects` (project managers) get their own entries and the entries on projects they are a member of.
      *
      * The `start` and `end` filters both apply to the start time of an entry, in UTC. Convert the user's local day boundaries to UTC first.
      * Results are paginated with `limit` (default 100, max 500) and `offset`; check `meta.total` and fetch further pages when needed.
@@ -125,17 +142,12 @@ class TimeEntryController extends Controller
      */
     public function index(Organization $organization, TimeEntryIndexRequest $request): JsonResource
     {
-        $member = $this->member($organization);
         /** @var Member|null $memberFilter */
         $memberFilter = $request->has('member_id') ? Member::query()->findOrFail($request->input('member_id')) : null;
-        if ($memberFilter !== null && $memberFilter->getKey() === $member->getKey()) {
-            $this->checkPermission($organization, 'time-entries:view:own');
-        } else {
-            $this->checkPermission($organization, 'time-entries:view:all');
-        }
+        $projectManager = $this->viewScope($organization, $memberFilter);
 
         $canAccessPremiumFeatures = $this->canAccessPremiumFeatures($organization);
-        $timeEntriesQuery = $this->getTimeEntriesQuery($organization, $request, $memberFilter, $canAccessPremiumFeatures);
+        $timeEntriesQuery = $this->getTimeEntriesQuery($organization, $request, $memberFilter, $projectManager, $canAccessPremiumFeatures);
 
         $totalCount = $timeEntriesQuery->count();
 
@@ -189,7 +201,7 @@ class TimeEntryController extends Controller
     /**
      * @return Builder<TimeEntry>
      */
-    private function getTimeEntriesQuery(Organization $organization, TimeEntryIndexRequest|TimeEntryIndexExportRequest $request, ?Member $member, bool $canAccessPremiumFeatures): Builder
+    private function getTimeEntriesQuery(Organization $organization, TimeEntryIndexRequest|TimeEntryIndexExportRequest $request, ?Member $member, ?Member $projectManager, bool $canAccessPremiumFeatures): Builder
     {
         $select = TimeEntry::SELECT_COLUMNS;
         $roundingType = $canAccessPremiumFeatures ? $request->getRoundingType() : null;
@@ -202,6 +214,7 @@ class TimeEntryController extends Controller
         }
         $timeEntriesQuery = TimeEntry::query()
             ->whereBelongsTo($organization, 'organization')
+            ->visibleByProjectManager($projectManager)
             ->select($select)
             ->orderBy('time_entries.start', 'desc')
             ->orderBy('time_entries.id');
@@ -231,14 +244,9 @@ class TimeEntryController extends Controller
      */
     public function indexExport(Organization $organization, TimeEntryIndexExportRequest $request, TimeEntryAggregationService $timeEntryAggregationService, BillableRateService $billableRateService): JsonResponse
     {
-        $member = $this->member($organization);
         /** @var Member|null $memberFilter */
         $memberFilter = $request->has('member_id') ? Member::query()->findOrFail($request->input('member_id')) : null;
-        if ($memberFilter !== null && $memberFilter->getKey() === $member->getKey()) {
-            $this->checkPermission($organization, 'time-entries:view:own');
-        } else {
-            $this->checkPermission($organization, 'time-entries:view:all');
-        }
+        $projectManager = $this->viewScope($organization, $memberFilter);
         $canAccessPremiumFeatures = $this->canAccessPremiumFeatures($organization);
         $debug = $request->getDebug();
         $format = $request->getFormatValue();
@@ -251,7 +259,7 @@ class TimeEntryController extends Controller
         $roundingType = $canAccessPremiumFeatures ? $request->getRoundingType() : null;
         $roundingMinutes = $canAccessPremiumFeatures ? $request->getRoundingMinutes() : null;
 
-        $timeEntriesQuery = $this->getTimeEntriesQuery($organization, $request, $memberFilter, $canAccessPremiumFeatures);
+        $timeEntriesQuery = $this->getTimeEntriesQuery($organization, $request, $memberFilter, $projectManager, $canAccessPremiumFeatures);
         $timeEntriesQuery->with([
             'task',
             'client',
@@ -274,7 +282,7 @@ class TimeEntryController extends Controller
             if ($viewFile === false) {
                 throw new LogicException('View file not found');
             }
-            $timeEntriesAggregateQuery = $this->getTimeEntriesAggregateQuery($organization, $request, $memberFilter);
+            $timeEntriesAggregateQuery = $this->getTimeEntriesAggregateQuery($organization, $request, $memberFilter, $projectManager);
             $aggregatedData = $timeEntryAggregationService->getAggregatedTimeEntries(
                 $timeEntriesAggregateQuery,
                 null,
@@ -388,21 +396,16 @@ class TimeEntryController extends Controller
      */
     public function aggregate(Organization $organization, TimeEntryAggregateRequest $request, TimeEntryAggregationService $timeEntryAggregationService, BillableRateService $billableRateService): array
     {
-        $member = $this->member($organization);
         /** @var Member|null $memberFilter */
         $memberFilter = $request->has('member_id') ? Member::query()->findOrFail($request->input('member_id')) : null;
-        if ($memberFilter !== null && $memberFilter->getKey() === $member->getKey()) {
-            $this->checkPermission($organization, 'time-entries:view:own');
-        } else {
-            $this->checkPermission($organization, 'time-entries:view:all');
-        }
+        $projectManager = $this->viewScope($organization, $memberFilter);
         $canAccessPremiumFeatures = $this->canAccessPremiumFeatures($organization);
         $user = $this->user();
         $showBillableRate = $billableRateService->canSeeBillableRates($organization, $this->member($organization));
 
         $group1Type = $request->getGroup();
         $group2Type = $request->getSubGroup();
-        $timeEntriesAggregateQuery = $this->getTimeEntriesAggregateQuery($organization, $request, $memberFilter);
+        $timeEntriesAggregateQuery = $this->getTimeEntriesAggregateQuery($organization, $request, $memberFilter, $projectManager);
         $roundingType = $canAccessPremiumFeatures ? $request->getRoundingType() : null;
         $roundingMinutes = $canAccessPremiumFeatures ? $request->getRoundingMinutes() : null;
 
@@ -438,14 +441,9 @@ class TimeEntryController extends Controller
      */
     public function aggregateExport(Organization $organization, TimeEntryAggregateExportRequest $request, TimeEntryAggregationService $timeEntryAggregationService, BillableRateService $billableRateService): JsonResponse
     {
-        $member = $this->member($organization);
         /** @var Member|null $memberFilter */
         $memberFilter = $request->has('member_id') ? Member::query()->findOrFail($request->input('member_id')) : null;
-        if ($memberFilter !== null && $memberFilter->getKey() === $member->getKey()) {
-            $this->checkPermission($organization, 'time-entries:view:own');
-        } else {
-            $this->checkPermission($organization, 'time-entries:view:all');
-        }
+        $projectManager = $this->viewScope($organization, $memberFilter);
         $canAccessPremiumFeatures = $this->canAccessPremiumFeatures($organization);
         $format = $request->getFormatValue();
         if ($format === ExportFormat::PDF && ! $this->canAccessPremiumFeatures($organization)) {
@@ -457,7 +455,7 @@ class TimeEntryController extends Controller
 
         $group = $request->getGroup();
         $subGroup = $request->getSubGroup();
-        $timeEntriesAggregateQuery = $this->getTimeEntriesAggregateQuery($organization, $request, $memberFilter);
+        $timeEntriesAggregateQuery = $this->getTimeEntriesAggregateQuery($organization, $request, $memberFilter, $projectManager);
         $roundingType = $canAccessPremiumFeatures ? $request->getRoundingType() : null;
         $roundingMinutes = $canAccessPremiumFeatures ? $request->getRoundingMinutes() : null;
 
@@ -570,10 +568,11 @@ class TimeEntryController extends Controller
     /**
      * @return Builder<TimeEntry>
      */
-    private function getTimeEntriesAggregateQuery(Organization $organization, TimeEntryAggregateRequest|TimeEntryAggregateExportRequest|TimeEntryIndexExportRequest $request, ?Member $member): Builder
+    private function getTimeEntriesAggregateQuery(Organization $organization, TimeEntryAggregateRequest|TimeEntryAggregateExportRequest|TimeEntryIndexExportRequest $request, ?Member $member, ?Member $projectManager): Builder
     {
         $timeEntriesQuery = TimeEntry::query()
-            ->whereBelongsTo($organization, 'organization');
+            ->whereBelongsTo($organization, 'organization')
+            ->visibleByProjectManager($projectManager);
 
         $filter = new TimeEntryFilter($timeEntriesQuery);
         $filter->addEndFilter($request->input('end'));

@@ -13,6 +13,26 @@ use Illuminate\Support\Facades\Auth;
 class PermissionStore
 {
     /**
+     * @var array<string>
+     */
+    private const array EMPLOYEE_PERMISSIONS = [
+        'charts:view:own',
+        'projects:view',
+        'tags:view',
+        'tasks:view',
+        'clients:view',
+        'time-entries:view:own',
+        'time-entries:create:own',
+        'time-entries:update:own',
+        'time-entries:delete:own',
+        'organizations:view',
+        'goals:view:own',
+        'goals:create:own',
+        'goals:update:own',
+        'goals:delete:own',
+    ];
+
+    /**
      * @var array<string, array{name: string, permissions: array<string>, description: string}>
      */
     private const array ROLE_DEFINITIONS = [
@@ -245,24 +265,17 @@ class PermissionStore
             ],
             'description' => 'Managers have full access to all projects, time entries, ect. but cannot manage the organization (add/remove member, edit the organization, ect.).',
         ],
+        'project_manager' => [
+            'name' => 'Project Manager',
+            'permissions' => [
+                ...self::EMPLOYEE_PERMISSIONS,
+                'time-entries:view:projects',
+            ],
+            'description' => 'Project managers have the same rights as employees, but can also see the time entries of all members on the projects that they are members of.',
+        ],
         'employee' => [
             'name' => 'Employee',
-            'permissions' => [
-                'charts:view:own',
-                'projects:view',
-                'tags:view',
-                'tasks:view',
-                'clients:view',
-                'time-entries:view:own',
-                'time-entries:create:own',
-                'time-entries:update:own',
-                'time-entries:delete:own',
-                'organizations:view',
-                'goals:view:own',
-                'goals:create:own',
-                'goals:update:own',
-                'goals:delete:own',
-            ],
+            'permissions' => self::EMPLOYEE_PERMISSIONS,
             'description' => 'Employees have the ability to read, create, and update their own time entries, they can see the projects that they are members of and the clients they are assigned to.',
         ],
         'placeholder' => [
@@ -374,9 +387,9 @@ class PermissionStore
 
         $permissions = self::permissionsForRole($role);
 
-        // If the organization allows employees to manage tasks and the user is an employee,
+        // If the organization allows employees to manage tasks and the user is an employee or project manager,
         // add the task management permissions for accessible projects
-        if ($role === Role::Employee->value && $organization->employees_can_manage_tasks) {
+        if (Role::followsEmployeeSettings($role) && $organization->employees_can_manage_tasks) {
             $permissions = array_merge($permissions, [
                 'tasks:create',
                 'tasks:update',

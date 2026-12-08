@@ -6,6 +6,7 @@ namespace App\Service;
 
 use App\Enums\TimeEntryType;
 use App\Enums\Weekday;
+use App\Models\Member;
 use App\Models\Organization;
 use App\Models\Project;
 use App\Models\Task;
@@ -331,15 +332,17 @@ class DashboardService
     }
 
     /**
-     * Rhe 4 most recently active members of your team with member_id, name, description of the latest time entry, time_entry_id, task_id and a boolean status if the team member is currently working
+     * Rhe 4 most recently active members of your team with member_id, name, description of the latest time entry, time_entry_id, task_id and a boolean status if the team member is currently working.
+     * With a project manager, only their own entries and those on their projects are considered.
      *
      * @return array<int, array{member_id: string, name: string, description: string|null, time_entry_id: string, task_id: string|null, status: bool }>
      */
-    public function latestTeamActivity(Organization $organization): array
+    public function latestTeamActivity(Organization $organization, ?Member $projectManager = null): array
     {
         $timeEntries = TimeEntry::query()
             ->select(DB::raw('distinct on (member_id) member_id, description, id, task_id, start, "end"'))
             ->whereBelongsTo($organization, 'organization')
+            ->visibleByProjectManager($projectManager)
             ->orderBy('member_id')
             ->orderBy('start', 'desc')
             // Note: limit here does not work because of the distinct on

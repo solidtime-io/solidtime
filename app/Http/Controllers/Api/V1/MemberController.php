@@ -48,22 +48,27 @@ class MemberController extends Controller
     /**
      * List all members of an organization
      *
+     * Users with only the permission `time-entries:view:projects` (project managers) get themselves and the members of the projects they are a member of.
+     *
      * @throws AuthorizationException
      *
      * @operationId getMembers
      */
-    public function index(Organization $organization, MemberIndexRequest $request): MemberCollection
+    public function index(Organization $organization, MemberIndexRequest $request, BillableRateService $billableRateService): MemberCollection
     {
-        $this->checkPermission($organization, 'members:view');
+        $projectManager = $this->projectManagerScope($organization, 'members:view');
 
         $members = Member::query()
             ->whereBelongsTo($organization, 'organization')
+            ->visibleByProjectManager($projectManager)
             ->with(['user'])
             ->orderBy('created_at', 'desc')
             ->orderBy('id')
             ->paginate(config('app.pagination_per_page_default'));
 
-        return MemberCollection::make($members);
+        $showBillableRates = $projectManager === null || $billableRateService->canSeeBillableRates($organization, $projectManager);
+
+        return new MemberCollection($members, $showBillableRates);
     }
 
     /**

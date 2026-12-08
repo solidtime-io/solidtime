@@ -27,8 +27,9 @@ const roleOrder: Record<string, number> = {
     owner: 0,
     admin: 1,
     manager: 2,
-    employee: 3,
-    placeholder: 4,
+    project_manager: 3,
+    employee: 4,
+    placeholder: 5,
 };
 
 const columns: SortableColumnDef<Member, SortColumn>[] = [

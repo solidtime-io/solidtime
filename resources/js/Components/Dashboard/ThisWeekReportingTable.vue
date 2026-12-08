@@ -11,7 +11,9 @@ import {
 import { formatCents } from '@/packages/ui/src/utils/money';
 import { getOrganizationCurrencyString } from '@/utils/money';
 import { type GroupingOption, useReportingStore } from '@/utils/useReporting';
-import { getCurrentMembershipId, getCurrentOrganizationId, getCurrentRole } from '@/utils/useUser';
+import { getCurrentMembershipId, getCurrentOrganizationId } from '@/utils/useUser';
+import { canViewOthersTimeEntries } from '@/utils/permissions';
+import { canSeeBillableRates } from '@/utils/roles';
 import {
     api,
     type AggregatedTimeEntries,
@@ -63,7 +65,7 @@ const queryParams = computed<AggregatedTimeEntriesQueryParams>(() => {
         end: weekEndUtc.value,
         group: group.value,
         sub_group: subGroup.value,
-        member_id: getCurrentRole() === 'employee' ? getCurrentMembershipId() : undefined,
+        member_id: !canViewOthersTimeEntries() ? getCurrentMembershipId() : undefined,
         // Breaks are excluded from all dashboard stats (see DashboardService workTime())
         type: 'work',
     };
@@ -123,11 +125,9 @@ const tableData = computed(() => {
     );
 });
 
-const showBillableRate = computed(() => {
-    return !!(
-        getCurrentRole() !== 'employee' || organization?.value?.employees_can_see_billable_rates
-    );
-});
+const showBillableRate = computed(() =>
+    canSeeBillableRates(organization?.value?.employees_can_see_billable_rates)
+);
 
 const { locked: billableRatesLocked } = useBillableRatesLock();
 </script>

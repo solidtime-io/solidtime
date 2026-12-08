@@ -7,7 +7,7 @@ import TeamActivityCard from '@/Components/Dashboard/TeamActivityCard.vue';
 import ThisWeekOverview from '@/Components/Dashboard/ThisWeekOverview.vue';
 import ActivityGraphCard from '@/Components/Dashboard/ActivityGraphCard.vue';
 import MainContainer from '@/packages/ui/src/MainContainer.vue';
-import { canViewMembers } from '@/utils/permissions';
+import { canListMembers } from '@/utils/permissions';
 import { useQueryClient } from '@tanstack/vue-query';
 
 const queryClient = useQueryClient();
@@ -39,7 +39,7 @@ const refreshDashboardData = () => {
             <RecentlyTrackedTasksCard></RecentlyTrackedTasksCard>
             <LastSevenDaysCard></LastSevenDaysCard>
             <ActivityGraphCard></ActivityGraphCard>
-            <TeamActivityCard v-if="canViewMembers()" class="flex lg:hidden xl:flex">
+            <TeamActivityCard v-if="canListMembers()" class="flex lg:hidden xl:flex">
             </TeamActivityCard>
         </MainContainer>
         <MainContainer class="py-5">

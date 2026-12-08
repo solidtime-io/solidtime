@@ -29,7 +29,7 @@ class BillableRateService
             return false;
         }
 
-        return $member->role !== Role::Employee->value || $organization->employees_can_see_billable_rates;
+        return ! Role::followsEmployeeSettings($member->role) || $organization->employees_can_see_billable_rates;
     }
 
     public function updateTimeEntriesBillableRateForProjectMember(ProjectMember $projectMember): void

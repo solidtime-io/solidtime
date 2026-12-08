@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/vue-query';
 import { api } from '@/packages/api/src';
 import { getCurrentOrganizationId, getCurrentMembershipId } from '@/utils/useUser';
-import { canViewClients, canViewMembers } from '@/utils/permissions';
+import { canListMembers, canViewClients, canViewMembers } from '@/utils/permissions';
 import {
     getInitialWeekRange,
     getExpandedCalendarDateRange,
@@ -145,7 +145,7 @@ function prefetchDashboard(queryClient: QueryClient) {
     });
 
     // Prefetch team activity only if user has permission
-    if (canViewMembers()) {
+    if (canListMembers()) {
         queryClient.prefetchQuery({
             queryKey: ['latestTeamActivity', organizationId],
             queryFn: () => api.latestTeamActivity({ params: { organization: organizationId } }),
@@ -200,7 +200,7 @@ function prefetchClients(queryClient: QueryClient) {
 
 function prefetchMembers(queryClient: QueryClient) {
     const organizationId = getCurrentOrganizationId();
-    if (!organizationId || !canViewMembers()) return;
+    if (!organizationId || !canListMembers()) return;
 
     queryClient.prefetchQuery({
         queryKey: ['members', organizationId],

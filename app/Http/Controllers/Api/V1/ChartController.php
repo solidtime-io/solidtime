@@ -7,7 +7,6 @@ namespace App\Http\Controllers\Api\V1;
 use App\Models\Organization;
 use App\Service\BillableRateService;
 use App\Service\DashboardService;
-use App\Service\PermissionStore;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 
@@ -79,11 +78,11 @@ class ChartController extends Controller
      *
      * @response array<int, array{member_id: string, name: string, description: string|null, time_entry_id: string, task_id: string|null, status: bool }>
      */
-    public function latestTeamActivity(Organization $organization, DashboardService $dashboardService, PermissionStore $permissionStore): JsonResponse
+    public function latestTeamActivity(Organization $organization, DashboardService $dashboardService): JsonResponse
     {
-        $this->checkPermission($organization, 'charts:view:all');
+        $projectManager = $this->projectManagerScope($organization, 'charts:view:all');
 
-        $latestTeamActivity = $dashboardService->latestTeamActivity($organization);
+        $latestTeamActivity = $dashboardService->latestTeamActivity($organization, $projectManager);
 
         return response()->json($latestTeamActivity);
     }

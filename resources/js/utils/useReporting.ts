@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { type Component } from 'vue';
-import { getCurrentRole, getCurrentUser } from '@/utils/useUser';
+import { getCurrentUser } from '@/utils/useUser';
+import { canViewOthersTimeEntries } from '@/utils/permissions';
 import { useProjectsQuery } from '@/utils/useProjectsQuery';
 import { useMembersQuery } from '@/utils/useMembersQuery';
 import { useTasksQuery } from '@/utils/useTasksQuery';
@@ -71,7 +72,7 @@ export const useReportingStore = defineStore('reporting', () => {
             return projects.value.find((project) => project.id === key)?.name;
         }
         if (type === 'user') {
-            if (getCurrentRole() === 'employee') {
+            if (!canViewOthersTimeEntries()) {
                 return getCurrentUser().name;
             }
             return members.value.find((member) => member.user_id === key)?.name;

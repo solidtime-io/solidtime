@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Models\Member;
 use App\Models\Organization;
 use App\Service\BillingContract;
 use App\Service\PermissionStore;
@@ -38,6 +39,22 @@ class Controller extends \App\Http\Controllers\Controller
             }
         }
         throw new AuthorizationException;
+    }
+
+    /**
+     * For data a user may see in full with $permission, or limited to their projects with `time-entries:view:projects`.
+     * Returns the member whose projects limit the data, or null if it is not limited.
+     *
+     * @throws AuthorizationException
+     */
+    protected function projectManagerScope(Organization $organization, string $permission): ?Member
+    {
+        if ($this->hasPermission($organization, $permission)) {
+            return null;
+        }
+        $this->checkPermission($organization, 'time-entries:view:projects');
+
+        return $this->member($organization);
     }
 
     protected function hasPermission(Organization $organization, string $permission): bool

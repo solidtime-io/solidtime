@@ -16,7 +16,8 @@ import { useClientsQuery } from '@/utils/useClientsQuery';
 import { useClientsStore } from '@/utils/useClients';
 import type { CreateClientBody, Client, CreateProjectBody, Project } from '@/packages/api/src';
 import { getOrganizationCurrencyString } from '@/utils/money';
-import { getCurrentOrganizationId, getCurrentRole } from '@/utils/useUser';
+import { getCurrentOrganizationId } from '@/utils/useUser';
+import { canSeeBillableRates } from '@/utils/roles';
 import { useOrganizationQuery } from '@/utils/useOrganizationQuery';
 import { isAllowedToPerformPremiumAction } from '@/utils/billing';
 import { useStorage } from '@vueuse/core';
@@ -142,11 +143,9 @@ async function createClient(client: CreateClientBody): Promise<Client | undefine
     return await useClientsStore().createClient(client);
 }
 
-const showBillableRate = computed(() => {
-    return !!(
-        getCurrentRole() !== 'employee' || organization.value?.employees_can_see_billable_rates
-    );
-});
+const showBillableRate = computed(() =>
+    canSeeBillableRates(organization.value?.employees_can_see_billable_rates)
+);
 </script>
 
 <template>

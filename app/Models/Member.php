@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Models\Concerns\CustomAuditable;
 use App\Models\Concerns\HasUuids;
 use Database\Factories\MemberFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -30,6 +31,7 @@ use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
  * @property-read Collection<int, TimeEntry> $timeEntries
  * @property-read Collection<int, Goal> $goals
  *
+ * @method Builder<Member> visibleByProjectManager(?Member $member)
  * @method static MemberFactory factory()
  */
 class Member extends Pivot implements AuditableContract
@@ -78,6 +80,24 @@ class Member extends Pivot implements AuditableContract
     public function projectMembers(): HasMany
     {
         return $this->hasMany(ProjectMember::class, 'member_id');
+    }
+
+    /**
+     * The member themself and the members of the projects the member is a project member of. No limit without a member.
+     *
+     * @param  Builder<Member>  $builder
+     */
+    public function scopeVisibleByProjectManager(Builder $builder, ?Member $member): void
+    {
+        if ($member === null) {
+            return;
+        }
+        $builder->where(function (Builder $builder) use ($member): void {
+            $builder->whereKey($member->getKey())
+                ->orWhereIn('id', ProjectMember::query()
+                    ->select('member_id')
+                    ->whereIn('project_id', $member->projectMembers()->select('project_id')));
+        });
     }
 
     /**

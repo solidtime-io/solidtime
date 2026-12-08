@@ -34,7 +34,8 @@ import {
 import ReportCreateModal from '@/Components/Common/Report/ReportCreateModal.vue';
 import UpgradeModal from '@/packages/ui/src/UpgradeModal.vue';
 import type { UpgradeFeature } from '@/packages/ui/src/UpgradeModal/useUpgradeCta';
-import { canCreateReports } from '@/utils/permissions';
+import { canCreateReports, canViewOthersTimeEntries } from '@/utils/permissions';
+import { canSeeBillableRates } from '@/utils/roles';
 import { isAllowedToPerformPremiumAction } from '@/utils/billing';
 import { computed, type ComputedRef, inject, ref, watch } from 'vue';
 import { type GroupingOption, useReportingStore } from '@/utils/useReporting';
@@ -45,7 +46,7 @@ import {
     type CreateReportBodyProperties,
     type Organization,
 } from '@/packages/api/src';
-import { getCurrentMembershipId, getCurrentOrganizationId, getCurrentRole } from '@/utils/useUser';
+import { getCurrentMembershipId, getCurrentOrganizationId } from '@/utils/useUser';
 import { useSessionStorage, useStorage } from '@vueuse/core';
 import { useNotificationsStore } from '@/utils/notification';
 import type { ExportFormat } from '@/types/reporting';
@@ -87,11 +88,9 @@ const { groupByOptions, getNameForReportingRowEntry, emptyPlaceholder } = report
 
 const organization = inject<ComputedRef<Organization>>('organization');
 
-const showBillableRate = computed(() => {
-    return !!(
-        getCurrentRole() !== 'employee' || organization?.value?.employees_can_see_billable_rates
-    );
-});
+const showBillableRate = computed(() =>
+    canSeeBillableRates(organization?.value?.employees_can_see_billable_rates)
+);
 
 // Ensure sub-group falls back when it collides with group
 watch(
@@ -131,7 +130,7 @@ const filterParams = computed<AggregatedTimeEntriesQueryParams>(() => {
         tag_match_type: selectedTags.value.length > 0 ? tagMatchType.value : undefined,
         billable: billable.value !== null ? billable.value : undefined,
         type: entryType.value !== null ? entryType.value : undefined,
-        member_id: getCurrentRole() === 'employee' ? getCurrentMembershipId() : undefined,
+        member_id: !canViewOthersTimeEntries() ? getCurrentMembershipId() : undefined,
         rounding_type: roundingEnabled.value ? roundingType.value : undefined,
         rounding_minutes: roundingEnabled.value ? roundingMinutes.value : undefined,
     };

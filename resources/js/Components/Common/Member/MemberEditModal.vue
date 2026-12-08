@@ -114,6 +114,8 @@ const roleDescriptionTexts = {
         'The admin has full access to the organization, except for the stuff that only the owner can do.',
     'manager':
         'The manager has full access to projects, clients, tags, time entries, and reports, but can not manage the organization or the users.',
+    'project_manager':
+        'A project manager is an employee who can also see the time entries of all members on the projects they are a member of.',
     'employee':
         'An employee is a user that is only using the application to track time, but has no administrative rights.',
     'placeholder':

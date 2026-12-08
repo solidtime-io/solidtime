@@ -23,7 +23,7 @@ class MembersEndpointTest extends EndpointTestAbstract
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Members')
-            ->has('availableRoles', 5, fn (Assert $role) => $role
+            ->has('availableRoles', 6, fn (Assert $role) => $role
                 ->has('key')
                 ->has('name')
                 ->has('description')
