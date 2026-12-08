@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Tests\Unit\Endpoint\Web;
 
 use App\Http\Controllers\Web\UserController;
+use App\Mail\AuthEmailChangedMail;
 use App\Models\User;
 use App\Service\AuthenticationContract;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use PHPUnit\Framework\Attributes\CoversClass;
 
@@ -17,6 +19,7 @@ class UserEndpointTest extends EndpointTestAbstract
     public function test_pending_email_verification_updates_email_and_redirects_with_success_banner(): void
     {
         // Arrange
+        Mail::fake();
         $this->travelTo(Carbon::parse('2024-01-02 12:00:00', 'UTC'));
         $user = User::factory()->create([
             'email' => 'current@example.com',
@@ -45,6 +48,10 @@ class UserEndpointTest extends EndpointTestAbstract
         $this->assertSame('new@example.com', $user->email);
         $this->assertNull($user->pending_email);
         $this->assertTrue(now()->equalTo($user->email_verified_at));
+        Mail::assertQueued(AuthEmailChangedMail::class, function (AuthEmailChangedMail $mail): bool {
+            return $mail->hasTo('current@example.com') && $mail->newEmail === 'new@example.com';
+        });
+        Mail::assertQueuedCount(1);
     }
 
     public function test_pending_email_verification_is_refused_and_cleared_when_an_extension_locks_the_email(): void
@@ -54,6 +61,7 @@ class UserEndpointTest extends EndpointTestAbstract
             'email' => 'current@example.com',
             'pending_email' => 'new@example.com',
         ]);
+        Mail::fake();
         $this->lockEmailChanges();
         $this->actingAs($user);
         $verificationUrl = URL::temporarySignedRoute(
@@ -76,6 +84,7 @@ class UserEndpointTest extends EndpointTestAbstract
         $user->refresh();
         $this->assertSame('current@example.com', $user->email);
         $this->assertNull($user->pending_email);
+        Mail::assertNotQueued(AuthEmailChangedMail::class);
     }
 
     public function test_pending_email_verification_is_rejected_for_another_authenticated_user(): void
@@ -166,6 +175,7 @@ class UserEndpointTest extends EndpointTestAbstract
             'email' => 'current@example.com',
             'pending_email' => 'newer@example.com',
         ]);
+        Mail::fake();
         $this->actingAs($user);
         $verificationUrl = URL::temporarySignedRoute(
             'users.verify-email-change',
@@ -185,11 +195,13 @@ class UserEndpointTest extends EndpointTestAbstract
         $user->refresh();
         $this->assertSame('current@example.com', $user->email);
         $this->assertSame('newer@example.com', $user->pending_email);
+        Mail::assertNotQueued(AuthEmailChangedMail::class);
     }
 
     public function test_pending_email_verification_redirects_with_danger_banner_when_email_already_in_use(): void
     {
         // Arrange
+        Mail::fake();
         User::factory()->create([
             'email' => 'taken@example.com',
             'is_placeholder' => false,
@@ -219,6 +231,7 @@ class UserEndpointTest extends EndpointTestAbstract
         $user->refresh();
         $this->assertSame('current@example.com', $user->email);
         $this->assertSame('taken@example.com', $user->pending_email);
+        Mail::assertNotQueued(AuthEmailChangedMail::class);
     }
 
     public function test_pending_email_verification_ignores_placeholder_users_with_the_same_email(): void
