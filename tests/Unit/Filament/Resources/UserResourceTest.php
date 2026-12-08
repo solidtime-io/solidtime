@@ -8,6 +8,7 @@ use App\Enums\Role;
 use App\Exceptions\Api\CanNotDeleteUserWhoIsOwnerOfOrganizationWithMultipleMembers;
 use App\Filament\Resources\OrganizationResource;
 use App\Filament\Resources\UserResource;
+use App\Mail\AuthEmailChangedMail;
 use App\Models\Member;
 use App\Models\Organization;
 use App\Models\TimeEntry;
@@ -16,6 +17,7 @@ use App\Service\DeletionService;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\UsesClass;
@@ -58,6 +60,59 @@ class UserResourceTest extends FilamentTestCase
 
         // Assert
         $response->assertSuccessful();
+    }
+
+    public function test_changing_the_email_of_a_user_notifies_the_previous_email_address(): void
+    {
+        // Arrange
+        Mail::fake();
+        $user = User::factory()->create(['email' => 'old@example.com']);
+
+        // Act
+        $response = Livewire::test(UserResource\Pages\EditUser::class, ['record' => $user->getKey()])
+            ->fillForm(['email' => 'New@Example.com'])
+            ->call('save');
+
+        // Assert
+        $response->assertHasNoFormErrors();
+        $this->assertSame('new@example.com', $user->fresh()->email);
+        Mail::assertQueued(AuthEmailChangedMail::class, function (AuthEmailChangedMail $mail): bool {
+            return $mail->hasTo('old@example.com') && $mail->newEmail === 'new@example.com';
+        });
+        Mail::assertQueuedCount(1);
+    }
+
+    public function test_saving_a_user_without_changing_the_email_does_not_send_an_email_changed_mail(): void
+    {
+        // Arrange
+        Mail::fake();
+        $user = User::factory()->create(['email' => 'old@example.com']);
+
+        // Act
+        $response = Livewire::test(UserResource\Pages\EditUser::class, ['record' => $user->getKey()])
+            ->fillForm(['name' => 'Renamed'])
+            ->call('save');
+
+        // Assert
+        $response->assertHasNoFormErrors();
+        Mail::assertNotQueued(AuthEmailChangedMail::class);
+    }
+
+    public function test_changing_the_email_of_a_placeholder_user_does_not_send_an_email_changed_mail(): void
+    {
+        // Arrange
+        Mail::fake();
+        $user = User::factory()->placeholder()->create(['email' => 'old@example.com']);
+
+        // Act
+        $response = Livewire::test(UserResource\Pages\EditUser::class, ['record' => $user->getKey()])
+            ->fillForm(['email' => 'new@example.com'])
+            ->call('save');
+
+        // Assert
+        $response->assertHasNoFormErrors();
+        $this->assertSame('new@example.com', $user->fresh()->email);
+        Mail::assertNotQueued(AuthEmailChangedMail::class);
     }
 
     public function test_can_see_view_page_of_user(): void

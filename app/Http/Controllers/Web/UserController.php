@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Web;
 
+use App\Mail\AuthEmailChangedMail;
 use App\Models\User;
 use App\Service\AuthenticationContract;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
 class UserController extends Controller
@@ -52,10 +54,13 @@ class UserController extends Controller
                 ->with('bannerText', __('The email address is already in use.'));
         }
 
+        $previousEmail = $user->email;
         $user->email = $email;
         $user->pending_email = null;
         $user->email_verified_at = Carbon::now();
         $user->save();
+
+        Mail::to($previousEmail)->queue(new AuthEmailChangedMail($email));
 
         return redirect(route('dashboard'))
             ->with('bannerStyle', 'success')
