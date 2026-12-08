@@ -47,4 +47,27 @@ class AppSessionServiceTest extends TestCaseWithDatabase
         $this->assertFalse($personalAccessToken->fresh()->revoked);
         $this->assertFalse($otherUserToken->fresh()->revoked);
     }
+
+    public function test_revoke_app_sessions_revokes_refresh_tokens_of_already_revoked_access_tokens(): void
+    {
+        // Arrange
+        $user = User::factory()->create();
+        $desktopClient = Client::factory()->desktopClient()->create();
+        $revokedToken = Token::factory()->forUser($user)->forClient($desktopClient)->create([
+            'revoked' => true,
+            'expires_at' => now()->addDay(),
+        ]);
+        RefreshToken::query()->forceCreate([
+            'id' => 'refresh-token-of-revoked-access-token',
+            'access_token_id' => $revokedToken->id,
+            'revoked' => false,
+            'expires_at' => now()->addMonth(),
+        ]);
+
+        // Act
+        app(AppSessionService::class)->revokeAppSessions($user);
+
+        // Assert
+        $this->assertTrue(RefreshToken::query()->findOrFail('refresh-token-of-revoked-access-token')->revoked);
+    }
 }
