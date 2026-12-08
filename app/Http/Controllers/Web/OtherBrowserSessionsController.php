@@ -28,15 +28,17 @@ class OtherBrowserSessionsController extends Controller
         // Someone with a stolen session could only end the user's other sessions, while asking for a
         // confirmation would keep the user from ending the stolen one.
         if (! $identityConfirmationService->confirmsWithPassword($user)) {
-            // Without a password to rehash, other sessions can only be removed from the database
+            // Apps are logged out via their OAuth tokens, which works with every session driver
+            $appSessionService->revokeAppSessions($user);
+
+            // Without a password to rehash, other browser sessions can only be removed from the database
             if (config('session.driver') !== 'database') {
                 throw ValidationException::withMessages([
-                    'password' => __('Signing out other sessions is unavailable on this instance. Contact your administrator.'),
+                    'password' => __('Your apps were logged out, but signing out other browser sessions is unavailable on this instance. Contact your administrator.'),
                 ]);
             }
 
             $appSessionService->endBrowserSessions($user, $request->session()->getId());
-            $appSessionService->revokeAppSessions($user);
 
             return back(303);
         }
