@@ -16,6 +16,7 @@ use Illuminate\Auth\AuthManager;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
 use Laravel\Passport\ApiTokenCookieFactory as PassportApiTokenCookieFactory;
 use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Passport;
@@ -24,6 +25,23 @@ use League\OAuth2\Server\ResourceServer;
 
 class AuthServiceProvider extends ServiceProvider
 {
+    /**
+     * Routes of Passport and Fortify that only users with a verified email may use.
+     *
+     * @var list<string>
+     */
+    public const array ROUTES_REQUIRING_VERIFIED_EMAIL = [
+        'passport.authorizations.approve',
+        'passport.token.refresh',
+        'two-factor.enable',
+        'two-factor.confirm',
+        'two-factor.disable',
+        'two-factor.qr-code',
+        'two-factor.secret-key',
+        'two-factor.recovery-codes',
+        'two-factor.regenerate-recovery-codes',
+    ];
+
     /**
      * The model to policy mappings for the application.
      *
@@ -79,6 +97,26 @@ class AuthServiceProvider extends ServiceProvider
                 return $guard;
             });
         });
+        // Unverified users may not approve OAuth clients, refresh the API cookie or manage
+        // two-factor authentication. An unverified account may have been registered by someone
+        // else with the owner's address: its tokens and API cookie would start working as soon as
+        // the owner claims and verifies the account, and its two-factor authentication would lock
+        // the owner out. Passport and Fortify register these routes while booting, before this
+        // provider boots.
+        // This has to stay in boot(): `php artisan route:cache` (part of `optimize`, which the
+        // production container runs) boots the app and then writes the routes to the cache, so
+        // the middleware added here is stored with them. With cached routes, Passport and Fortify
+        // register nothing and the routes come from the cache, where changes made here at runtime
+        // would be lost. Moved to register(), the routes would not exist yet; moved to request
+        // time (e.g. a middleware), cached routes would not get it.
+        if (! $this->app->routesAreCached()) {
+            // Fortify names its routes after adding them, so the name lookup is not up to date yet
+            $routes = Route::getRoutes();
+            $routes->refreshNameLookups();
+            foreach (self::ROUTES_REQUIRING_VERIFIED_EMAIL as $routeName) {
+                $routes->getByName($routeName)?->middleware('verified');
+            }
+        }
 
         // define scopes for passport tokens
         Passport::tokensCan([
