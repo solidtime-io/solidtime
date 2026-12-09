@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Service;
 
+use App\Models\Passport\AuthCode;
 use App\Models\Passport\Client;
 use App\Models\Passport\RefreshToken;
 use App\Models\Passport\Token;
@@ -69,5 +70,30 @@ class AppSessionServiceTest extends TestCaseWithDatabase
 
         // Assert
         $this->assertTrue(RefreshToken::query()->findOrFail('refresh-token-of-revoked-access-token')->revoked);
+    }
+
+    public function test_revoke_app_sessions_revokes_unexchanged_auth_codes_of_the_user(): void
+    {
+        // Arrange
+        $user = User::factory()->create();
+        $otherUser = User::factory()->create();
+        $desktopClient = Client::factory()->desktopClient()->create();
+        foreach (['auth-code-of-user' => $user, 'auth-code-of-other-user' => $otherUser] as $id => $owner) {
+            AuthCode::query()->forceCreate([
+                'id' => $id,
+                'user_id' => $owner->getKey(),
+                'client_id' => $desktopClient->getKey(),
+                'scopes' => '[]',
+                'revoked' => false,
+                'expires_at' => now()->addMinutes(10),
+            ]);
+        }
+
+        // Act
+        app(AppSessionService::class)->revokeAppSessions($user);
+
+        // Assert
+        $this->assertTrue(AuthCode::query()->findOrFail('auth-code-of-user')->revoked);
+        $this->assertFalse(AuthCode::query()->findOrFail('auth-code-of-other-user')->revoked);
     }
 }
