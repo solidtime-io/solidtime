@@ -14,7 +14,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table): void {
-            $table->timestamp('sessions_invalidated_at')->nullable();
+            // Milliseconds, see AppSessionService::invalidateApiTokenCookies()
+            $table->timestamp('sessions_invalidated_at', 3)->nullable();
         });
     }
 

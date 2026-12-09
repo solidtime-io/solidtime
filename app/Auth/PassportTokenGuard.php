@@ -37,7 +37,7 @@ class PassportTokenGuard extends TokenGuard
         // Cookies issued before the issue time was added have none, they are treated as issued at the start of time
         $issuedAt = $token[ApiTokenCookieFactory::ISSUED_AT_CLAIM] ?? null;
         $issuedAt = is_int($issuedAt) ? $issuedAt : 0;
-        if ($user->sessions_invalidated_at !== null && $issuedAt < $user->sessions_invalidated_at->getTimestamp()) {
+        if ($user->sessions_invalidated_at !== null && $issuedAt < $user->sessions_invalidated_at->getTimestampMs()) {
             return null;
         }
 

@@ -64,11 +64,12 @@ class AppSessionService
      */
     private function invalidateApiTokenCookies(User $user): void
     {
-        // Cookies store their issue time in whole seconds, and the database would round a fraction up. A cookie
-        // issued later in the same second, e.g. for the current browser, would then count as issued before.
-        $user->forceFill([
-            'sessions_invalidated_at' => now()->startOfSecond(),
-        ])->save();
+        // Stored with milliseconds, like the issue time in the cookies. The datetime cast would cut them off, so the
+        // value is written as a string, which the cast parses again when it is read.
+        $invalidatedAt = now()->format('Y-m-d H:i:s.v');
+        User::query()->whereKey($user->getKey())->update(['sessions_invalidated_at' => $invalidatedAt]);
+        $user->setRawAttributes(array_merge($user->getAttributes(), ['sessions_invalidated_at' => $invalidatedAt]));
+        $user->syncOriginalAttribute('sessions_invalidated_at');
     }
 
     private function revokeTokens(User $user, bool $apiTokens): void

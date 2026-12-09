@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Service\AppSessionService;
 use Firebase\JWT\JWT;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
@@ -127,6 +128,30 @@ class ApiTokenCookieInvalidationTest extends TestCaseWithDatabase
 
         // Assert
         $this->callApiWithCookie($oldCookie)->assertUnauthorized();
+    }
+
+    public function test_api_rejects_cookies_issued_earlier_in_the_same_second_and_accepts_later_ones(): void
+    {
+        // Arrange
+        // Note: Close to the real time, since the JWT library checks the expiration against it
+        $user = User::factory()->create();
+        $second = Carbon::now()->startOfSecond();
+        $this->travelTo($second->copy()->addMilliseconds(200));
+        $earlierCookie = $this->makeCookie($user);
+        $this->travelTo($second->copy()->addMilliseconds(800));
+
+        // Act
+        app(AppSessionService::class)->endBrowserSessions($user);
+        $this->travelTo($second->copy()->addMilliseconds(900));
+        $laterCookie = $this->makeCookie($user->fresh());
+        $this->freshClient();
+        $responseEarlier = $this->callApiWithCookie($earlierCookie);
+        $this->freshClient();
+        $responseLater = $this->callApiWithCookie($laterCookie);
+
+        // Assert
+        $responseEarlier->assertUnauthorized();
+        $responseLater->assertOk();
     }
 
     public function test_api_accepts_cookies_without_issue_time_until_the_sessions_are_invalidated(): void
