@@ -31,14 +31,15 @@ class OtherBrowserSessionsController extends Controller
             // Apps are logged out via their OAuth tokens, which works with every session driver
             $appSessionService->revokeAppSessions($user);
 
-            // Without a password to rehash, other browser sessions can only be removed from the database
+            // Without a password to rehash, other browser sessions can only be ended by deleting their stored records,
+            // which needs the database session driver. Their API token cookies are invalidated with every driver.
+            $appSessionService->endBrowserSessions($user, $request->session()->getId());
+
             if (config('session.driver') !== 'database') {
                 throw ValidationException::withMessages([
                     'password' => __('Your apps were logged out, but signing out other browser sessions is unavailable on this instance. Contact your administrator.'),
                 ]);
             }
-
-            $appSessionService->endBrowserSessions($user, $request->session()->getId());
 
             return back(303);
         }

@@ -23,11 +23,20 @@ class AppSessionService
     }
 
     /**
-     * End the browser sessions of the given user, except the one with the given id (e.g. the current one), by deleting
-     * their stored records. Only possible with the database session driver: with other drivers the sessions are ended
-     * by the AuthenticateSession middleware once the password hash changed.
+     * End the browser sessions of the given user, except the one with the given id (e.g. the current one).
+     *
+     * The API token cookies that the web frontend uses to call the API are invalidated with every session driver, those
+     * of the excepted browser included: it gets a new cookie with its next page load. The stored session records are
+     * deleted, which is only possible with the database session driver. With other drivers the sessions are ended by
+     * the AuthenticateSession middleware once the password hash changed.
      */
     public function endBrowserSessions(User $user, ?string $exceptSessionId = null): void
+    {
+        $this->invalidateApiTokenCookies($user);
+        $this->deleteSessionRecords($user, $exceptSessionId);
+    }
+
+    private function deleteSessionRecords(User $user, ?string $exceptSessionId): void
     {
         if (config('session.driver') !== 'database') {
             return;
@@ -40,6 +49,19 @@ class AppSessionService
                 $query->where('id', '!=', $exceptSessionId);
             })
             ->delete();
+    }
+
+    /**
+     * Unlike OAuth tokens, API token cookies are not stored, so cookies issued before this point in time are rejected
+     * instead (see PassportTokenGuard).
+     */
+    private function invalidateApiTokenCookies(User $user): void
+    {
+        // Cookies store their issue time in whole seconds, and the database would round a fraction up. A cookie
+        // issued later in the same second, e.g. for the current browser, would then count as issued before.
+        $user->forceFill([
+            'sessions_invalidated_at' => now()->startOfSecond(),
+        ])->save();
     }
 
     private function revokeTokens(User $user, bool $apiTokens): void

@@ -44,6 +44,7 @@ use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
+ * @property Carbon|null $sessions_invalidated_at
  * @property string $timezone
  * @property bool $is_placeholder
  * @property Weekday $week_start
@@ -111,6 +112,7 @@ class User extends Authenticatable implements AuditableContract, FilamentUser, M
         'email' => 'string',
         'pending_email' => 'string',
         'email_verified_at' => 'datetime',
+        'sessions_invalidated_at' => 'datetime',
         'is_admin' => 'boolean',
         'is_placeholder' => 'boolean',
         'week_start' => Weekday::class,
