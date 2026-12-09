@@ -103,13 +103,16 @@ class Token extends PassportToken
      */
     public function scopeIsActive(Builder $query): Builder
     {
-        return $query->where('revoked', '=', false)
-            ->where(function (Builder $query): void {
-                $query->where('expires_at', '>', now())
-                    ->orWhereHas('refreshToken', function (Builder $query): void {
-                        $query->where('revoked', '=', false)
-                            ->where('expires_at', '>', now());
-                    });
+        // The refresh token grant only checks the refresh token, so a revoked access token still counts as active
+        // while its refresh token can be exchanged
+        return $query->where(function (Builder $query): void {
+            $query->where(function (Builder $query): void {
+                $query->where('revoked', '=', false)
+                    ->where('expires_at', '>', now());
+            })->orWhereHas('refreshToken', function (Builder $query): void {
+                $query->where('revoked', '=', false)
+                    ->where('expires_at', '>', now());
             });
+        });
     }
 }

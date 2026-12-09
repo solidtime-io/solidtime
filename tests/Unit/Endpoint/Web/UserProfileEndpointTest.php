@@ -158,6 +158,27 @@ class UserProfileEndpointTest extends EndpointTestAbstract
             'revoked' => false,
             'expires_at' => now()->addMonth(),
         ]);
+        $revokedTokenWithValidRefreshToken = Token::factory()->forUser($user)->forClient($desktopClient)->create([
+            'created_at' => now()->subDays(5),
+            'revoked' => true,
+            'expires_at' => now()->addDay(),
+        ]);
+        RefreshToken::query()->forceCreate([
+            'id' => 'valid-refresh-token-of-revoked-access-token',
+            'access_token_id' => $revokedTokenWithValidRefreshToken->id,
+            'revoked' => false,
+            'expires_at' => now()->addMonth(),
+        ]);
+        $revokedTokenWithRevokedRefreshToken = Token::factory()->forUser($user)->forClient($desktopClient)->create([
+            'revoked' => true,
+            'expires_at' => now()->addDay(),
+        ]);
+        RefreshToken::query()->forceCreate([
+            'id' => 'revoked-refresh-token',
+            'access_token_id' => $revokedTokenWithRevokedRefreshToken->id,
+            'revoked' => true,
+            'expires_at' => now()->addMonth(),
+        ]);
         Token::factory()->forUser($user)->forClient($desktopClient)->create([
             'revoked' => true,
             'expires_at' => now()->addDay(),
@@ -180,12 +201,14 @@ class UserProfileEndpointTest extends EndpointTestAbstract
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Profile/Show')
-            ->has('appSessions', 2)
+            ->has('appSessions', 3)
             ->where('appSessions.0.id', $activeToken->id)
             ->where('appSessions.0.name', 'Desktop')
             ->where('appSessions.0.last_active', '2 hours ago')
             ->where('appSessions.1.id', $expiredTokenWithValidRefreshToken->id)
             ->where('appSessions.1.last_active', '3 days ago')
+            ->where('appSessions.2.id', $revokedTokenWithValidRefreshToken->id)
+            ->where('appSessions.2.last_active', '5 days ago')
         );
     }
 }
