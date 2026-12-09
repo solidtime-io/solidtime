@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service;
 
+use App\Models\Passport\AuthCode;
 use App\Models\Passport\RefreshToken;
 use App\Models\Passport\Token;
 use App\Models\User;
@@ -20,6 +21,12 @@ class AppSessionService
     public function revokeAppSessions(User $user): void
     {
         $this->revokeTokens($user, false);
+
+        // Authorization codes that were issued but not exchanged yet could otherwise still be exchanged for new tokens
+        AuthCode::query()
+            ->where('user_id', '=', $user->getKey())
+            ->where('revoked', '=', false)
+            ->update(['revoked' => true]);
     }
 
     /**
