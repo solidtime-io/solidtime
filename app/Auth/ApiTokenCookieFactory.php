@@ -19,10 +19,13 @@ use Override;
 class ApiTokenCookieFactory extends PassportApiTokenCookieFactory
 {
     /**
+     * Issue time as a Unix timestamp in milliseconds, so a cookie issued just before the sessions were invalidated is
+     * rejected, even within the same second.
+     *
      * Not the registered "iat" claim: the JWT library rejects tokens with an "iat" in the future, which a small
      * clock difference between servers would cause.
      */
-    public const string ISSUED_AT_CLAIM = 'issued_at';
+    public const string ISSUED_AT_CLAIM = 'issued_at_ms';
 
     #[Override]
     protected function createToken(string|int $userId, string $csrfToken, int $expiration): string
@@ -30,7 +33,7 @@ class ApiTokenCookieFactory extends PassportApiTokenCookieFactory
         return JWT::encode([
             'sub' => $userId,
             'csrf' => $csrfToken,
-            self::ISSUED_AT_CLAIM => now()->getTimestamp(),
+            self::ISSUED_AT_CLAIM => now()->getTimestampMs(),
             'exp' => $expiration,
         ], Passport::tokenEncryptionKey($this->encrypter), 'HS256');
     }
