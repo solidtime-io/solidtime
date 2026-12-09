@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
+use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Contracts\ResetsUserPasswords;
 
 class ResetUserPassword implements ResetsUserPasswords
@@ -47,6 +48,16 @@ class ResetUserPassword implements ResetsUserPasswords
         // think their account is compromised to log those out as well. The AuthenticateSession middleware logs browser
         // sessions out once the password hash changed, deleting the records only keeps them from being listed as active
         // sessions.
-        app(AppSessionService::class)->endBrowserSessions($user);
+        $appSessionService = app(AppSessionService::class);
+        $appSessionService->endBrowserSessions($user);
+
+        // A never verified account may have been registered by someone else with the owner's address. The owner set
+        // nothing up on it, so a reset that claims it also ends every app login and API token and turns off two-factor
+        // authentication: otherwise those of the other person would start working once the owner verifies the email.
+        if (! $user->hasVerifiedEmail()) {
+            $appSessionService->revokeAppSessions($user);
+            $appSessionService->revokeApiTokens($user);
+            app(DisableTwoFactorAuthentication::class)($user);
+        }
     }
 }

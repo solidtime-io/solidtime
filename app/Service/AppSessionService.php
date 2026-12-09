@@ -30,6 +30,14 @@ class AppSessionService
     }
 
     /**
+     * Revoke the API tokens (personal access tokens) of the given user, including their refresh tokens.
+     */
+    public function revokeApiTokens(User $user): void
+    {
+        $this->revokeTokens($user, true);
+    }
+
+    /**
      * End the browser sessions of the given user, except the one with the given id (e.g. the current one).
      *
      * The API token cookies that the web frontend uses to call the API are invalidated with every session driver, those
