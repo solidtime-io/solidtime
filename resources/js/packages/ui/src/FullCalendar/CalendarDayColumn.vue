@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import FullCalendarEventContent from './FullCalendarEventContent.vue';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '..';
-import type { DayEvent, ActivityBox } from './calendarTypes';
+import type { DayEvent, ActivityBox, SuggestionBox } from './calendarTypes';
 import type { WindowActivityInPeriod } from './activityTypes';
+import type { CalendarSuggestion } from './suggestionTypes';
 
 const props = defineProps<{
     dayStr: string;
@@ -28,6 +29,10 @@ const props = defineProps<{
     showNowIndicator: boolean;
     nowIndicatorTop: number;
 
+    // Suggestions
+    suggestionBoxes: SuggestionBox[];
+    getSuggestionBoxLabel: (box: SuggestionBox) => string;
+
     // Activity boxes
     activityBoxes: ActivityBox[];
     getActivityBoxLabel: (box: ActivityBox) => string;
@@ -48,14 +53,17 @@ const props = defineProps<{
     selectionEndHeight: number;
 }>();
 
+function overlapsBox(top: number, height: number, abox: ActivityBox): boolean {
+    return top < abox.top + abox.height && top + height > abox.top;
+}
+
+// Uncovered activity shows its top app as a label; a suggestion on top of it
+// already explains that time, so it counts as covered too.
 function isUncoveredByEvents(abox: ActivityBox): boolean {
-    return !props.dayEvents.some((de) => {
-        const eTop = de.top;
-        const eBottom = de.top + de.height;
-        const aTop = abox.top;
-        const aBottom = abox.top + abox.height;
-        return eTop < aBottom && eBottom > aTop;
-    });
+    return (
+        !props.dayEvents.some((de) => overlapsBox(de.top, de.height, abox)) &&
+        !props.suggestionBoxes.some((sbox) => overlapsBox(sbox.top, sbox.height, abox))
+    );
 }
 
 const emit = defineEmits<{
@@ -68,6 +76,8 @@ const emit = defineEmits<{
         edge: 'start' | 'end'
     ): void;
     (e: 'activity-pointerdown', event: PointerEvent): void;
+    (e: 'accept-suggestion', suggestion: CalendarSuggestion): void;
+    (e: 'dismiss-suggestion', suggestion: CalendarSuggestion): void;
 }>();
 </script>
 
@@ -86,6 +96,54 @@ const emit = defineEmits<{
                 'fc-events-inset': hasActivityStatus && !isDayView,
                 'fc-events-inset-expanded': hasActivityStatus && isDayView,
             }">
+            <div
+                v-for="sbox in suggestionBoxes"
+                :key="'suggestion-' + sbox.suggestion.id"
+                class="fc-suggestion group/suggestion pointer-events-auto absolute inset-x-0 rounded-sm border border-dashed border-input-border text-xs overflow-hidden"
+                :style="{ top: sbox.top + 'px', height: sbox.height + 'px' }"
+                :title="sbox.suggestion.hint || getSuggestionBoxLabel(sbox)"
+                :aria-label="getSuggestionBoxLabel(sbox)"
+                role="group">
+                <div class="h-full px-1 py-0.5">
+                    <div class="flex items-center gap-1 min-w-0">
+                        <span
+                            v-if="sbox.suggestion.projectName"
+                            class="w-1.5 h-1.5 rounded-full shrink-0"
+                            :style="{
+                                backgroundColor: sbox.suggestion.projectColor || '#9ca3af',
+                            }"></span>
+                        <span class="truncate font-medium text-foreground">
+                            {{ sbox.suggestion.projectName || 'Untracked activity' }}
+                        </span>
+                    </div>
+                    <div
+                        v-if="sbox.suggestion.description && sbox.height >= 32"
+                        class="truncate text-muted-foreground">
+                        {{ sbox.suggestion.description }}
+                    </div>
+                </div>
+
+                <!-- Absolute so the buttons never squeeze the label above. -->
+                <div
+                    class="absolute right-0.5 top-0.5 flex items-center gap-0.5 rounded border border-border bg-card-background opacity-0 shadow-card transition group-hover/suggestion:opacity-100 focus-within:opacity-100">
+                    <button
+                        type="button"
+                        class="rounded px-1.5 py-0.5 text-[10px] font-semibold text-accent-600 hover:bg-accent"
+                        @pointerdown.stop
+                        @click.stop="emit('accept-suggestion', sbox.suggestion)">
+                        Add
+                    </button>
+                    <button
+                        type="button"
+                        class="rounded px-1 py-0.5 text-[10px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                        aria-label="Dismiss suggestion"
+                        @pointerdown.stop
+                        @click.stop="emit('dismiss-suggestion', sbox.suggestion)">
+                        ✕
+                    </button>
+                </div>
+            </div>
+
             <div
                 v-for="dayEvent in dayEvents"
                 :key="dayEvent.event.id"
@@ -258,6 +316,13 @@ const emit = defineEmits<{
 </template>
 
 <style scoped>
+/* Outline only, so the activity stripe underneath stays the main signal.
+   Tailwind opacity modifiers don't work on the plain var() color tokens,
+   so the hover fill is done here instead of with bg-card-background/60. */
+.fc-suggestion:hover {
+    background-color: color-mix(in srgb, var(--theme-color-card-background) 60%, transparent);
+}
+
 .fc-event-resizer::after {
     content: '';
     width: 24px;
@@ -327,46 +392,17 @@ const emit = defineEmits<{
     background-color: rgba(14, 165, 233, 1);
 }
 
-/* Uncovered activity boxes in week view — fill column width */
+/* Uncovered activity boxes in week view: column-wide so the top app label
+   fits, but only the stripe is colored, like everywhere else */
 .activity-status-box-uncovered {
     width: calc(100% - 4px);
-    border-radius: 3px;
     overflow: hidden;
-}
-.activity-status-box-uncovered::before {
-    left: 0;
-    right: 0;
-    width: auto;
-}
-.activity-status-box-uncovered.active::before {
-    background-color: rgba(14, 165, 233, 0.12);
-}
-.activity-status-box-uncovered.active:hover::before {
-    background-color: rgba(14, 165, 233, 0.25);
 }
 
-/* Expanded activity boxes for day view */
+/* Expanded activity boxes for day view: room for the label, stripe only */
 .activity-status-box-expanded {
     width: 200px;
-    border-radius: 3px;
     overflow: hidden;
-}
-.activity-status-box-expanded::before {
-    left: 0;
-    right: 0;
-    width: auto;
-}
-.activity-status-box-expanded.idle::before {
-    background-color: rgba(156, 163, 175, 0.08);
-}
-.activity-status-box-expanded.idle:hover::before {
-    background-color: rgba(156, 163, 175, 0.2);
-}
-.activity-status-box-expanded.active::before {
-    background-color: rgba(14, 165, 233, 0.12);
-}
-.activity-status-box-expanded.active:hover::before {
-    background-color: rgba(14, 165, 233, 0.25);
 }
 
 .activity-status-content {
@@ -375,7 +411,7 @@ const emit = defineEmits<{
     display: flex;
     align-items: center;
     gap: 4px;
-    padding: 2px 4px;
+    padding: 2px 4px 2px 9px;
     height: 100%;
     overflow: hidden;
 }
