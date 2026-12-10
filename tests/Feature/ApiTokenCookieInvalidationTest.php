@@ -13,6 +13,7 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Laravel\Passport\ApiTokenCookieFactory as PassportApiTokenCookieFactory;
 use Laravel\Passport\ClientRepository;
@@ -152,6 +153,30 @@ class ApiTokenCookieInvalidationTest extends TestCaseWithDatabase
         // Assert
         $responseEarlier->assertUnauthorized();
         $responseLater->assertOk();
+    }
+
+    public function test_api_rejects_cookies_from_a_request_that_was_running_when_the_sessions_were_invalidated(): void
+    {
+        // Arrange: the sessions are invalidated (e.g. by a password reset in another request) while a page is loading,
+        // after its session was checked and before its API token cookie is created at the end of the request
+        $user = User::factory()->create();
+        Route::middleware(['web', 'auth:web'])->get('/test/page-loading-during-invalidation', function () use ($user) {
+            $this->travel(5)->milliseconds();
+            app(AppSessionService::class)->endBrowserSessions($user);
+            $this->travel(5)->milliseconds();
+
+            return response('ok');
+        });
+
+        // Act
+        $cookie = $this->actingAs($user)->get('/test/page-loading-during-invalidation')->getCookie(Passport::cookie());
+        $this->assertNotNull($cookie);
+        $csrfToken = $this->app['session']->token();
+        $this->freshClient();
+        $response = $this->callApiWithCookie($cookie->getValue(), $csrfToken);
+
+        // Assert
+        $response->assertUnauthorized();
     }
 
     public function test_api_accepts_cookies_without_issue_time_until_the_sessions_are_invalidated(): void
