@@ -43,6 +43,8 @@ import { useCalendarGrid } from './useCalendarGrid';
 import { useCalendarNavigation } from './useCalendarNavigation';
 import { useCalendarEvents } from './useCalendarEvents';
 import { useActivityBoxes } from './useActivityBoxes';
+import { useSuggestionBoxes } from './useSuggestionBoxes';
+import type { CalendarSuggestion } from './suggestionTypes';
 import { useEventDrag } from './useEventDrag';
 import { useEventResize } from './useEventResize';
 import { useSlotSelection } from './useSlotSelection';
@@ -62,6 +64,8 @@ import type { Dayjs } from 'dayjs';
 const emit = defineEmits<{
     (e: 'dates-change', payload: { start: Dayjs; end: Dayjs }): void;
     (e: 'refresh'): void;
+    (e: 'accept-suggestion', suggestion: CalendarSuggestion): void;
+    (e: 'dismiss-suggestion', suggestion: CalendarSuggestion): void;
 }>();
 
 const props = defineProps<{
@@ -71,6 +75,7 @@ const props = defineProps<{
     clients: Client[];
     tags: Tag[];
     activityPeriods?: ActivityPeriod[];
+    suggestions?: CalendarSuggestion[];
     loading?: boolean;
 
     enableEstimatedTime: boolean;
@@ -186,6 +191,13 @@ const {
     getTopActivity,
 } = useActivityBoxes({
     activityPeriods: () => props.activityPeriods,
+    viewDays,
+    calendarSettings,
+    minutesToPixels,
+});
+
+const { suggestionBoxesForDay, getSuggestionBoxLabel } = useSuggestionBoxes({
+    suggestions: () => props.suggestions,
     viewDays,
     calendarSettings,
     minutesToPixels,
@@ -662,6 +674,10 @@ function getEventDurationSeconds(dayEvent: DayEvent, dayStr: string): number {
                                                 isToday(day) && nowIndicatorTop >= 0
                                             "
                                             :now-indicator-top="nowIndicatorTop"
+                                            :suggestion-boxes="
+                                                suggestionBoxesForDay(day.format('YYYY-MM-DD'))
+                                            "
+                                            :get-suggestion-box-label="getSuggestionBoxLabel"
                                             :activity-boxes="
                                                 activityBoxesForDay(day.format('YYYY-MM-DD'))
                                             "
@@ -690,6 +706,14 @@ function getEventDurationSeconds(dayEvent: DayEvent, dayStr: string): number {
                                             :selection-end-top="selectionEndTop"
                                             :selection-end-height="selectionEndHeight"
                                             @activity-pointerdown="guardedSlotPointerDown"
+                                            @accept-suggestion="
+                                                (suggestion) =>
+                                                    emit('accept-suggestion', suggestion)
+                                            "
+                                            @dismiss-suggestion="
+                                                (suggestion) =>
+                                                    emit('dismiss-suggestion', suggestion)
+                                            "
                                             @event-pointerdown="
                                                 (e, dayEvent) =>
                                                     onEventPointerDown(e, dayEvent.event, dayEvent)

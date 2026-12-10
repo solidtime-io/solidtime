@@ -1,6 +1,7 @@
 import type { TimeEntry, Project, Client, Task } from '@/packages/api/src';
 import type { Dayjs } from 'dayjs';
 import type { ActivityPeriod } from './activityTypes';
+import type { CalendarSuggestion } from './suggestionTypes';
 
 export const SLOT_HEIGHT = 25;
 export const DRAG_THRESHOLD = 5;
@@ -39,4 +40,11 @@ export interface ActivityBox {
     height: number;
     isIdle: boolean;
     period: ActivityPeriod;
+}
+
+export interface SuggestionBox {
+    dateStr: string;
+    top: number;
+    height: number;
+    suggestion: CalendarSuggestion;
 }
