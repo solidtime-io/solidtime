@@ -19,6 +19,7 @@ bufferhead-code
 candideu
 kasparrosin
 korridor
+-mkhon
 nikbucher tasks table sorting
 onatcer
 shrootbuck
