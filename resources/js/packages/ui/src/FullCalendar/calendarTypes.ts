@@ -42,6 +42,15 @@ export interface ActivityBox {
     period: ActivityPeriod;
 }
 
+/** Time and pixel range of a run of activity, used to select all of it on click */
+export interface ActivityRunRange {
+    dateStr: string;
+    start: string;
+    end: string;
+    top: number;
+    height: number;
+}
+
 export interface SuggestionBox {
     dateStr: string;
     top: number;

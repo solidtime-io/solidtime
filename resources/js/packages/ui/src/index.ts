@@ -44,6 +44,8 @@ import TimeEntryEditModal from './TimeEntry/TimeEntryEditModal.vue';
 import TimeEntryGroupedTable from './TimeEntry/TimeEntryGroupedTable.vue';
 import TimeEntryMassActionRow from './TimeEntry/TimeEntryMassActionRow.vue';
 import TimeTrackerControls from './TimeTracker/TimeTrackerControls.vue';
+import TimeTrackerProjectTaskDropdown from './TimeTracker/TimeTrackerProjectTaskDropdown.vue';
+import BillableIcon from './Icons/BillableIcon.vue';
 import TimeTrackerMoreOptionsDropdown from './TimeTracker/TimeTrackerMoreOptionsDropdown.vue';
 import TimeTrackerRunningInDifferentOrganizationOverlay from './TimeTracker/TimeTrackerRunningInDifferentOrganizationOverlay.vue';
 import TimeTrackerStartStop from './TimeTrackerStartStop.vue';
@@ -306,6 +308,8 @@ export {
     TimeEntryGroupedTable,
     TimeEntryMassActionRow,
     TimeTrackerControls,
+    TimeTrackerProjectTaskDropdown,
+    BillableIcon,
     TimeTrackerMoreOptionsDropdown,
     TimeTrackerRunningInDifferentOrganizationOverlay,
     TimeTrackerStartStop,

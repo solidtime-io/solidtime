@@ -5,6 +5,8 @@ import type { SuggestionBox } from './calendarTypes';
 import type { CalendarSuggestion } from './suggestionTypes';
 import { getLocalizedDayJs } from '../utils/time';
 
+const NO_SUGGESTION_BOXES: SuggestionBox[] = [];
+
 export function useSuggestionBoxes(params: {
     suggestions: () => CalendarSuggestion[] | undefined;
     viewDays: ComputedRef<Dayjs[]>;
@@ -54,8 +56,17 @@ export function useSuggestionBoxes(params: {
         return boxes;
     });
 
+    // Grouped once per data change so each day column gets a stable array
+    const suggestionBoxesByDay = computed(() => {
+        const byDay: Record<string, SuggestionBox[]> = {};
+        for (const box of suggestionBoxes.value) {
+            (byDay[box.dateStr] ??= []).push(box);
+        }
+        return byDay;
+    });
+
     function suggestionBoxesForDay(dateStr: string): SuggestionBox[] {
-        return suggestionBoxes.value.filter((b) => b.dateStr === dateStr);
+        return suggestionBoxesByDay.value[dateStr] ?? NO_SUGGESTION_BOXES;
     }
 
     function getSuggestionBoxLabel(box: SuggestionBox): string {

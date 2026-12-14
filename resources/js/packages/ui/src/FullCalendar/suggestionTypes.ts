@@ -8,4 +8,8 @@ export interface CalendarSuggestion {
     projectColor?: string | null;
     /** Why this was suggested — surfaced on hover. */
     hint?: string | null;
+    /** Prefills the create modal when the suggestion is opened. */
+    projectId?: string | null;
+    taskId?: string | null;
+    billable?: boolean;
 }

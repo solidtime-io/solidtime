@@ -1,7 +1,7 @@
 import dayjs from 'dayjs';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { getDayJsInstance, getLocalizedDayJs } from './time';
-import { getDateRangeLabel, shiftDateRange } from './dateRange';
+import { getDateRangeLabel, getMonthRangeLabel, shiftDateRange } from './dateRange';
 
 const reference = dayjs('2026-09-21');
 
@@ -120,5 +120,18 @@ describe('shiftDateRange', () => {
 
         expect(shifted.start.format()).toBe('2026-11-01T00:00:00+01:00');
         expect(shifted.end.format()).toBe('2026-11-14T23:59:59+01:00');
+    });
+});
+
+describe('getMonthRangeLabel', () => {
+    test('labels a single month in full', () => {
+        expect(getMonthRangeLabel(dayjs('2026-12-07'), dayjs('2026-12-13'))).toBe('December 2026');
+    });
+
+    test('labels both months when the range spans two', () => {
+        expect(getMonthRangeLabel(dayjs('2026-11-30'), dayjs('2026-12-06'))).toBe('Nov – Dec 2026');
+        expect(getMonthRangeLabel(dayjs('2026-12-28'), dayjs('2027-01-03'))).toBe(
+            'Dec 2026 – Jan 2027'
+        );
     });
 });

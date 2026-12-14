@@ -300,8 +300,14 @@ export function useCalendarEvents(params: {
 
     const dailyBreakTotals = computed(() => computeDailyTotals((entry) => entry.type === 'break'));
 
+    // Today's date key, refreshed with the clock tick. Comparing keys is cheap;
+    // isSame() on timezone-aware dates re-converts them and runs on every render.
+    const todayStr = computed(() =>
+        getLocalizedDayJs(params.currentTime.value.toISOString()).format('YYYY-MM-DD')
+    );
+
     function isToday(day: Dayjs): boolean {
-        return day.isSame(getLocalizedDayJs(), 'day');
+        return day.format('YYYY-MM-DD') === todayStr.value;
     }
 
     const nowIndicatorTop = computed(() => {

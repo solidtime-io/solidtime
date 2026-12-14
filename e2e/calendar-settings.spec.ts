@@ -270,15 +270,21 @@ test.describe('Calendar Toolbar', () => {
         // Default should be week view — verify multiple day columns exist
         await expect(page.locator('.fc-col-header-cell')).not.toHaveCount(1);
 
-        // Switch to day view
-        await page.getByRole('tab', { name: 'day', exact: true }).click();
+        // Switch to day view in the settings popover
+        await page.getByRole('button', { name: 'Calendar settings' }).click();
+        await page.getByLabel('View').click();
+        await page.getByRole('option', { name: 'Day', exact: true }).click();
+        await page.keyboard.press('Escape');
         await expect(page.locator('.fc')).toBeVisible();
 
         // Day view should show exactly 1 day column
         await expect(page.locator('.fc-col-header-cell')).toHaveCount(1);
 
         // Switch back to week view
-        await page.getByRole('tab', { name: 'week', exact: true }).click();
+        await page.getByRole('button', { name: 'Calendar settings' }).click();
+        await page.getByLabel('View').click();
+        await page.getByRole('option', { name: 'Week', exact: true }).click();
+        await page.keyboard.press('Escape');
         await expect(page.locator('.fc')).toBeVisible();
 
         // Week view should show multiple day columns again

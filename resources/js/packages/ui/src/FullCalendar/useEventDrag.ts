@@ -5,6 +5,7 @@ import { getLocalizedDayJs, getLocalizedDayJsFromMinutes } from '../utils/time';
 import type { CalendarSettings } from './calendarSettings';
 import type { CalendarEvent, DayEvent } from './calendarTypes';
 import { SLOT_HEIGHT, DRAG_THRESHOLD } from './calendarTypes';
+import type { FindEdge } from './useEdgeSnapping';
 
 export function useEventDrag(params: {
     calendarSettings: Ref<CalendarSettings>;
@@ -17,6 +18,7 @@ export function useEventDrag(params: {
     getDayFromClientX: (clientX: number) => string | null;
     clientYToGridPixels: (clientY: number) => number;
     onClickEvent: (ev: CalendarEvent) => void;
+    findEdge?: FindEdge;
 }) {
     const isDragging = ref(false);
     const dragEventId = ref<string | null>(null);
@@ -35,6 +37,41 @@ export function useEventDrag(params: {
     let dragFullDurationMinutes = 0;
     let dragEventStartOffsetMinutes = 0;
     let hasMoved = false;
+    let dragDurationMs = 0;
+
+    /**
+     * When the moved entry's start or end gets close to a neighbouring entry on
+     * the target day, returns the exact new start so the two line up.
+     */
+    function snapStartToNeighbour(
+        dayStr: string | null,
+        rawStartMinutes: number
+    ): { minutes: number; time: Dayjs } | null {
+        if (!params.findEdge || !dragOriginalEvent || !dayStr) return null;
+        // Only for entries shown from their real start, so minutes map 1:1 to the entry start
+        if (dragEventStartOffsetMinutes !== 0 || !dragOriginalEvent.timeEntry.end) return null;
+
+        const durationMinutes = dragDurationMs / 60000;
+        const id = dragOriginalEvent.id;
+        const startEdge = params.findEdge(dayStr, rawStartMinutes, id);
+        const endEdge = params.findEdge(dayStr, rawStartMinutes + durationMinutes, id);
+
+        const startDistance = startEdge ? Math.abs(startEdge.minutes - rawStartMinutes) : Infinity;
+        const endDistance = endEdge
+            ? Math.abs(endEdge.minutes - (rawStartMinutes + durationMinutes))
+            : Infinity;
+
+        if (startEdge && startDistance <= endDistance) {
+            return { minutes: startEdge.minutes, time: startEdge.time };
+        }
+        if (endEdge) {
+            return {
+                minutes: endEdge.minutes - durationMinutes,
+                time: endEdge.time.subtract(dragDurationMs, 'millisecond'),
+            };
+        }
+        return null;
+    }
 
     function onEventPointerDown(e: PointerEvent, ev: CalendarEvent, dayEvent: DayEvent) {
         if (e.button !== 0) return;
@@ -61,6 +98,7 @@ export function useEventDrag(params: {
             const evStart = getLocalizedDayJs(ev.timeEntry.start);
             const evEnd = getLocalizedDayJs(ev.timeEntry.end);
             dragFullDurationMinutes = evEnd.diff(evStart, 'minute');
+            dragDurationMs = evEnd.diff(evStart);
         } else {
             dragFullDurationMinutes = dragVisibleDurationMinutes.value;
         }
@@ -102,16 +140,19 @@ export function useEventDrag(params: {
         const s = params.calendarSettings.value;
         const startMin = s.startHour * 60;
 
-        const rawMinutes = params.pixelsToMinutesFromMidnight(gridY) - dragOffsetMinutes.value;
-        const snappedMinutes = Math.floor(rawMinutes / s.snapMinutes) * s.snapMinutes;
-        const lowerBound = startMin - 4 * 60;
-        const clampedMinutes = Math.max(lowerBound, Math.min(snappedMinutes, s.endHour * 60));
-        dragCurrentTop.value = params.minutesToPixels(clampedMinutes - startMin);
-
         const dayStr = params.getDayFromClientX(e.clientX);
         if (dayStr) {
             dragCurrentDay.value = dayStr;
         }
+
+        const rawMinutes = params.pixelsToMinutesFromMidnight(gridY) - dragOffsetMinutes.value;
+        const neighbour = snapStartToNeighbour(dragCurrentDay.value, rawMinutes);
+        const snappedMinutes = neighbour
+            ? neighbour.minutes
+            : Math.floor(rawMinutes / s.snapMinutes) * s.snapMinutes;
+        const lowerBound = startMin - 4 * 60;
+        const clampedMinutes = Math.max(lowerBound, Math.min(snappedMinutes, s.endHour * 60));
+        dragCurrentTop.value = params.minutesToPixels(clampedMinutes - startMin);
     }
 
     async function onDragPointerUp(e: PointerEvent) {
@@ -162,7 +203,8 @@ export function useEventDrag(params: {
         const origStart = getLocalizedDayJs(timeEntry.start);
         const origEnd = getLocalizedDayJs(timeEntry.end);
         const durationMs = origEnd.diff(origStart);
-        const newStartLocal = origStart.add(deltaMs, 'millisecond');
+        const neighbour = snapStartToNeighbour(targetDateStr, rawMinutes);
+        const newStartLocal = neighbour ? neighbour.time : origStart.add(deltaMs, 'millisecond');
         const newEndLocal = newStartLocal.add(durationMs, 'millisecond');
 
         const updatedTimeEntry = {

@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { Tabs, TabsList } from '../tabs';
-import TabBarItem from '../TabBar/TabBarItem.vue';
 import DateRangeNavigator from '../Input/DateRangeNavigator.vue';
 import CalendarSettingsPopover from './CalendarSettingsPopover.vue';
 import type { CalendarSettings } from './calendarSettings';
 
 defineProps<{
     rangeLabel: string;
+    monthLabel: string;
     activeView: string;
     settings: CalendarSettings;
 }>();
@@ -22,26 +21,23 @@ const emit = defineEmits<{
 
 <template>
     <div class="flex items-center justify-between bg-default-background px-2 py-1.5">
-        <DateRangeNavigator
-            :label="rangeLabel"
-            trigger-test-id="calendar-title"
-            trigger-aria-label="today"
-            @previous="emit('prev')"
-            @next="emit('next')"
-            @select="emit('today')" />
+        <div class="px-2 text-lg font-semibold text-text-primary" data-testid="calendar_month">
+            {{ monthLabel }}
+        </div>
 
-        <!-- Right: View switcher + Settings -->
+        <!-- Right: date range and settings (which holds the week/day view) -->
         <div class="flex items-center gap-1">
-            <Tabs
-                :model-value="activeView"
-                @update:model-value="(v) => emit('change-view', String(v))">
-                <TabsList class="flex items-center space-x-0.5 sm:space-x-1">
-                    <TabBarItem value="timeGridWeek">week</TabBarItem>
-                    <TabBarItem value="timeGridDay">day</TabBarItem>
-                </TabsList>
-            </Tabs>
+            <DateRangeNavigator
+                :label="rangeLabel"
+                trigger-test-id="calendar-title"
+                trigger-aria-label="today"
+                @previous="emit('prev')"
+                @next="emit('next')"
+                @select="emit('today')" />
             <CalendarSettingsPopover
                 :settings="settings"
+                :active-view="activeView"
+                @change-view="(v) => emit('change-view', v)"
                 @update:settings="(v) => emit('update:settings', v)" />
         </div>
     </div>

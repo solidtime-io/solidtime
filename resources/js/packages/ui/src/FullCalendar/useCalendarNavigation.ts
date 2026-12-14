@@ -2,7 +2,7 @@ import { computed, ref } from 'vue';
 import type { Dayjs } from 'dayjs';
 import { getLocalizedDayJs } from '../utils/time';
 import { getWeekStartDayNumber } from '../utils/settings';
-import { getDateRangeLabel } from '../utils/dateRange';
+import { getDateRangeLabel, getMonthRangeLabel } from '../utils/dateRange';
 
 export function useCalendarNavigation(callbacks: {
     onDatesChange: (payload: { start: Dayjs; end: Dayjs }) => void;
@@ -39,6 +39,13 @@ export function useCalendarNavigation(callbacks: {
         const days = viewDays.value;
         if (days.length === 0) return '';
         return getDateRangeLabel(days[0]!, days[days.length - 1]!);
+    });
+
+    // "December 2026", or both months when the week spans two
+    const monthLabel = computed(() => {
+        const days = viewDays.value;
+        if (days.length === 0) return '';
+        return getMonthRangeLabel(days[0]!, days[days.length - 1]!);
     });
 
     function emitDatesChange() {
@@ -87,6 +94,7 @@ export function useCalendarNavigation(callbacks: {
         currentDate,
         viewDays,
         rangeLabel,
+        monthLabel,
         emitDatesChange,
         handlePrev,
         handleNext,
