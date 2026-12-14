@@ -165,6 +165,7 @@ import {
     SelectValue,
 } from './select/index';
 import { Separator } from './separator/index';
+import { Switch } from './switch/index';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs/index';
 import TabBar from './TabBar/TabBar.vue';
 import TabBarItem from './TabBar/TabBarItem.vue';
@@ -294,6 +295,7 @@ export {
     SelectTrigger,
     SelectValue,
     Separator,
+    Switch,
     TabBar,
     TabBarItem,
     Tabs,
