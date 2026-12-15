@@ -81,16 +81,10 @@ function runRange(run: ActivityRun): ActivityRunRange {
 
 // Rows of activity that fit in a suggestion card under its title and description,
 // leaving room for the add/dismiss buttons at the bottom of narrow cards
-const SUGGESTION_HEADER_PX = 44;
-const SUGGESTION_ACTIVITY_ROW_PX = 13;
-const SUGGESTION_BUTTONS_PX = 18;
 const MAX_SUGGESTION_ACTIVITIES = 4;
 
+// The card shows as many of these as fit (see .suggestion-activity)
 function suggestionCardActivities(sbox: SuggestionBox) {
-    const rows = Math.floor(
-        (sbox.height - SUGGESTION_HEADER_PX - SUGGESTION_BUTTONS_PX) / SUGGESTION_ACTIVITY_ROW_PX
-    );
-    if (rows < 1) return [];
     // One row per app: the card is too small for window titles (the tooltip has them)
     const byApp = new Map<string, { appName: string; icon?: string | null; share: number }>();
     for (const activity of props.getSuggestionActivity(sbox.suggestion).summary.activities) {
@@ -100,7 +94,7 @@ function suggestionCardActivities(sbox: SuggestionBox) {
     }
     return [...byApp.values()]
         .sort((a, b) => b.share - a.share)
-        .slice(0, Math.min(rows, MAX_SUGGESTION_ACTIVITIES));
+        .slice(0, MAX_SUGGESTION_ACTIVITIES);
 }
 
 function isRunSelected(run: ActivityRun): boolean {
@@ -227,7 +221,7 @@ const emit = defineEmits<{
                             @click="emit('open-suggestion', sbox.suggestion)"
                             @contextmenu="emit('suggestion-contextmenu', sbox.suggestion)">
                             <div
-                                class="h-full px-1 py-0.5 focus-visible:outline-none"
+                                class="flex h-full flex-col px-1 py-0.5 focus-visible:outline-none"
                                 role="button"
                                 tabindex="0"
                                 :aria-label="getSuggestionBoxLabel(sbox)"
@@ -250,19 +244,26 @@ const emit = defineEmits<{
                                     class="truncate text-muted-foreground">
                                     {{ sbox.suggestion.description }}
                                 </div>
-                                <!-- The apps behind it, as many as fit: small and set apart, so it reads as detail -->
+                                <!-- The apps behind it, small and muted, so it reads as detail. Rows wrap
+                                     into a clipped second column, so only whole rows that fit show -->
                                 <div
                                     v-if="suggestionCardActivities(sbox).length"
-                                    class="mt-1 border-t border-card-background-separator pt-0.5 text-[10px] leading-[13px] text-text-tertiary">
+                                    class="suggestion-activity mt-1.5 flex min-h-0 flex-1 flex-col flex-wrap content-start overflow-hidden text-[10px] leading-[13px] text-text-tertiary">
                                     <div
                                         v-for="activity in suggestionCardActivities(sbox)"
                                         :key="activity.appName"
-                                        class="flex items-center gap-1">
+                                        class="flex w-full shrink-0 items-center gap-1">
                                         <img
                                             v-if="activity.icon"
                                             :src="activity.icon"
                                             :alt="activity.appName"
                                             class="h-2.5 w-2.5 shrink-0 rounded-sm opacity-80" />
+                                        <!-- Letter tile when there's no icon, like elsewhere -->
+                                        <span
+                                            v-else
+                                            class="flex h-2.5 w-2.5 shrink-0 items-center justify-center rounded-sm bg-white/10 text-[7px] leading-none">
+                                            {{ activity.appName.charAt(0).toUpperCase() }}
+                                        </span>
                                         <span class="truncate">{{ activity.appName }}</span>
                                         <span class="ml-auto shrink-0 tabular-nums"
                                             >{{ Math.round(activity.share * 100) }}%</span
@@ -627,6 +628,10 @@ const emit = defineEmits<{
         display: flex;
         bottom: 2px;
     }
+    /* Keep the activity rows clear of the buttons in the bottom corner */
+    .suggestion-activity {
+        margin-bottom: 18px;
+    }
 }
 /* Wide enough to keep the buttons beside the title */
 @container (min-width: 140px) {
@@ -634,6 +639,9 @@ const emit = defineEmits<{
         display: flex;
         top: 2px;
         bottom: auto;
+    }
+    .suggestion-activity {
+        margin-bottom: 0;
     }
     /* Room for the buttons only while they show, so the title isn't cut short otherwise */
     .fc-suggestion:hover .suggestion-title,
