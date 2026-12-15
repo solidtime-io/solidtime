@@ -2486,8 +2486,8 @@ test.describe('Selection & Drag-to-Create Details', () => {
         await page.mouse.down();
         await page.mouse.move(endBox!.x + endBox!.width / 2, endBox!.y + 2, { steps: 10 });
 
-        // Selection highlight should be visible (bg-accent border-primary class)
-        const selectionMirror = page.locator('.bg-accent.border-primary');
+        // Selection highlight should be visible
+        const selectionMirror = page.locator('.selection-fill');
         await expect(selectionMirror.first()).toBeVisible();
 
         // Release mouse
@@ -2503,6 +2503,8 @@ test.describe('Selection & Drag-to-Create Details', () => {
         await page.getByLabel('Snap Interval').click();
         await page.getByRole('option', { name: '30 min' }).click();
         await page.keyboard.press('Escape');
+        // A press while the popover is still open only closes it, so wait until it's gone
+        await expect(page.getByText('Calendar Settings')).toBeHidden();
 
         await scrollCalendarToTime(page, '09:00:00');
 
