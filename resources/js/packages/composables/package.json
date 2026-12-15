@@ -1,6 +1,6 @@
 {
     "name": "@solidtime/composables",
-    "version": "0.0.1",
+    "version": "0.0.2",
     "description": "Vue composables shared by the solidtime web app, desktop app and browser extension",
     "main": "./dist/solidtime-composables.umd.cjs",
     "module": "./dist/solidtime-composables.js",
