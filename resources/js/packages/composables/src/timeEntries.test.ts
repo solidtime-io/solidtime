@@ -1,8 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
+import { ref } from 'vue';
 import { queryKeys } from './queryKeys';
 import { useProjectsQuery } from './queries';
-import { useTimeEntriesDeleteMutation } from './timeEntries/mutations';
+import {
+    useTimeEntriesDeleteMutation,
+    useTimeEntryCreateMutation,
+    useTimeEntryStopMutation,
+    useTimeEntryUpdateMutation,
+} from './timeEntries/mutations';
 import { useCurrentTimeEntrySync, useTimer } from './timeEntries/useTimer';
 import { createFakeApiClient, deferred, timeEntry, withSetup } from './testUtils';
 
@@ -116,6 +122,163 @@ describe('useTimer', () => {
         const breakStart = apiClient.createTimeEntry.mock.calls[0]![0].start;
         expect(stopEnd).toBe(breakStart);
         expect(apiClient.createTimeEntry.mock.calls[0]![0].type).toBe('break');
+    });
+});
+
+describe('useTimeEntryCreateMutation', () => {
+    it.each(['mutate', 'mutateAsync'] as const)(
+        'keeps the submitted organization when a queued %s runs after switching organizations',
+        async (method) => {
+            const apiClient = createFakeApiClient();
+            const pendingUpdate = deferred<{ data: ReturnType<typeof timeEntry> }>();
+            apiClient.updateTimeEntry.mockReturnValue(pendingUpdate.promise);
+            apiClient.createTimeEntry.mockResolvedValue({ data: timeEntry({ id: 'created' }) });
+            const organizationId = ref<string | null>('org-1');
+            const setup = withSetup(
+                () => ({
+                    update: useTimeEntryUpdateMutation(),
+                    create: useTimeEntryCreateMutation(),
+                }),
+                { apiClient, organizationId }
+            );
+            unmount = setup.unmount;
+            const updating = setup.result.update.mutateAsync(timeEntry());
+            await flushPromises();
+            const body = Object.freeze({
+                member_id: 'member-1',
+                start: '2026-07-14T10:00:00Z',
+                end: null,
+                description: 'Queued',
+                billable: false,
+            });
+            const onSuccess = vi.fn();
+            const creating = setup.result.create[method](body, { onSuccess });
+            // Switch immediately, before onMutate has had a chance to run.
+            organizationId.value = 'org-2';
+            await flushPromises();
+
+            expect(apiClient.createTimeEntry).not.toHaveBeenCalled();
+            expect(setup.queryClient.getQueryData(queryKeys.currentTimeEntry)).toEqual({
+                data: expect.objectContaining({ organization_id: 'org-1' }),
+            });
+
+            pendingUpdate.resolve({ data: timeEntry() });
+            await updating;
+            await creating;
+            await flushPromises();
+
+            expect(apiClient.createTimeEntry).toHaveBeenCalledWith(body, {
+                params: { organization: 'org-1' },
+            });
+            expect(onSuccess).toHaveBeenCalledWith(
+                { data: timeEntry({ id: 'created' }) },
+                body,
+                expect.anything(),
+                expect.anything()
+            );
+        }
+    );
+
+    it('captures a separate organization for each submission of the same body', async () => {
+        const apiClient = createFakeApiClient();
+        const pendingUpdate = deferred<{ data: ReturnType<typeof timeEntry> }>();
+        apiClient.updateTimeEntry.mockReturnValue(pendingUpdate.promise);
+        apiClient.createTimeEntry.mockResolvedValue({ data: timeEntry() });
+        const organizationId = ref<string | null>('org-1');
+        const setup = withSetup(
+            () => ({ update: useTimeEntryUpdateMutation(), create: useTimeEntryCreateMutation() }),
+            { apiClient, organizationId }
+        );
+        unmount = setup.unmount;
+        const updating = setup.result.update.mutateAsync(timeEntry());
+        await flushPromises();
+        const body = {
+            member_id: 'member-1',
+            start: '2026-07-14T10:00:00Z',
+            end: '2026-07-14T11:00:00Z',
+            billable: false,
+        };
+        const first = setup.result.create.mutateAsync(body);
+        organizationId.value = 'org-2';
+        const second = setup.result.create.mutateAsync(body);
+        organizationId.value = null;
+        pendingUpdate.resolve({ data: timeEntry() });
+        await Promise.all([updating, first, second]);
+
+        expect(
+            apiClient.createTimeEntry.mock.calls.map((call) => call[1].params.organization)
+        ).toEqual(['org-1', 'org-2']);
+    });
+});
+
+describe('useTimeEntryStopMutation', () => {
+    it('only inserts into the stopped organization’s unfiltered list', async () => {
+        const apiClient = createFakeApiClient();
+        const request = deferred<{ data: ReturnType<typeof timeEntry> }>();
+        apiClient.updateTimeEntry.mockReturnValue(request.promise);
+        const setup = withSetup(() => useTimeEntryStopMutation(), { apiClient });
+        unmount = setup.unmount;
+        const listKey = [...queryKeys.timeEntries, 'org-1'];
+        const otherOrganizationKey = [...queryKeys.timeEntries, 'org-2'];
+        const calendarKey = [
+            ...listKey,
+            'calendar',
+            {
+                start: '2026-06-01T00:00:00Z',
+                end: '2026-06-08T00:00:00Z',
+            },
+        ];
+        const runningCalendarKey = [
+            ...listKey,
+            'calendar',
+            {
+                start: '2026-07-13T00:00:00Z',
+                end: '2026-07-20T00:00:00Z',
+            },
+        ];
+        const running = timeEntry();
+        const stopped = timeEntry({ end: '2026-07-14T11:00:00Z' });
+        setup.queryClient.setQueryData(listKey, { pages: [{ data: [] }], pageParams: [undefined] });
+        const otherOrganization = { data: [timeEntry({ id: 'other', organization_id: 'org-2' })] };
+        setup.queryClient.setQueryData(otherOrganizationKey, otherOrganization);
+        setup.queryClient.setQueryData(calendarKey, { data: [] });
+        setup.queryClient.setQueryData(runningCalendarKey, { data: [running] });
+
+        const stopping = setup.result.mutateAsync(stopped);
+        await flushPromises();
+
+        expect(setup.queryClient.getQueryData(listKey)).toEqual({
+            pages: [{ data: [stopped] }],
+            pageParams: [undefined],
+        });
+        expect(setup.queryClient.getQueryData(otherOrganizationKey)).toEqual(otherOrganization);
+        expect(setup.queryClient.getQueryData(calendarKey)).toEqual({ data: [] });
+        expect(setup.queryClient.getQueryData(runningCalendarKey)).toEqual({ data: [stopped] });
+        request.resolve({ data: stopped });
+        await stopping;
+    });
+
+    it('does not roll back another organization’s cache when a stop fails', async () => {
+        const apiClient = createFakeApiClient();
+        const request = deferred<{ data: ReturnType<typeof timeEntry> }>();
+        apiClient.updateTimeEntry.mockReturnValue(request.promise);
+        const setup = withSetup(() => useTimeEntryStopMutation(), { apiClient });
+        unmount = setup.unmount;
+        const listKey = [...queryKeys.timeEntries, 'org-1'];
+        const otherKey = [...queryKeys.timeEntries, 'org-2'];
+        const original = { data: [timeEntry({ id: 'previous' })] };
+        setup.queryClient.setQueryData(listKey, original);
+        setup.queryClient.setQueryData(otherKey, { data: [] });
+        const stopping = setup.result.mutateAsync(timeEntry({ end: '2026-07-14T11:00:00Z' }));
+        const rejected = expect(stopping).rejects.toThrow('offline');
+        await flushPromises();
+        const updatedOther = { data: [timeEntry({ id: 'new', organization_id: 'org-2' })] };
+        setup.queryClient.setQueryData(otherKey, updatedOther);
+        request.reject(new Error('offline'));
+        await rejected;
+
+        expect(setup.queryClient.getQueryData(listKey)).toEqual(original);
+        expect(setup.queryClient.getQueryData(otherKey)).toEqual(updatedOther);
     });
 });
 

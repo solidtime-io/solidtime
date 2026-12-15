@@ -38,11 +38,20 @@ export function useTimeEntryCreateMutation() {
     const queryClient = useQueryClient();
     const { apiClient, currentOrganizationId } = useSolidtimeContext();
 
-    return useMutation({
+    // Each submission gets its own body and organization snapshot. Keeping the
+    // organization separate avoids adding client-only metadata to the API body.
+    const organizations = new WeakMap<CreateTimeEntryBody, string | null | undefined>();
+    function captureOrganization(timeEntry: CreateTimeEntryBody) {
+        const variables = { ...timeEntry };
+        organizations.set(variables, toValue(currentOrganizationId));
+        return variables;
+    }
+
+    const mutation = useMutation({
         scope,
         mutationFn: (timeEntry: CreateTimeEntryBody) => {
             const organization = requireOrganizationId(
-                toValue(currentOrganizationId),
+                organizations.get(timeEntry),
                 'create time entry'
             );
             return apiClient().createTimeEntry(timeEntry, { params: { organization } });
@@ -53,7 +62,7 @@ export function useTimeEntryCreateMutation() {
             const optimisticTimeEntry = {
                 data: {
                     ...variables,
-                    organization_id: toValue(currentOrganizationId) ?? '',
+                    organization_id: organizations.get(variables) ?? '',
                     id: callerId ? callerId : crypto.randomUUID(),
                 },
             };
@@ -69,6 +78,14 @@ export function useTimeEntryCreateMutation() {
         },
         onSettled: () => invalidateTimeEntries(queryClient),
     });
+
+    return {
+        ...mutation,
+        mutate: (...[timeEntry, options]: Parameters<typeof mutation.mutate>) =>
+            mutation.mutate(captureOrganization(timeEntry), options),
+        mutateAsync: (...[timeEntry, options]: Parameters<typeof mutation.mutateAsync>) =>
+            mutation.mutateAsync(captureOrganization(timeEntry), options),
+    };
 }
 
 export function useTimeEntryStopMutation() {
@@ -93,12 +110,23 @@ export function useTimeEntryStopMutation() {
         },
         onMutate: async (timeEntry: TimeEntry) => {
             await queryClient.cancelQueries({ queryKey: queryKeys.currentTimeEntry });
-            const restoreLists = await updateTimeEntryLists(queryClient, (entries, pageIndex) => {
-                if (entries.some((entry) => entry.id === timeEntry.id)) {
-                    return entries.map((entry) => (entry.id === timeEntry.id ? timeEntry : entry));
-                }
-                return pageIndex === 0 ? [timeEntry, ...entries] : entries;
-            });
+            const listKey = [...queryKeys.timeEntries, timeEntry.organization_id];
+            const restoreLists = await updateTimeEntryLists(
+                queryClient,
+                (entries, pageIndex, queryKey) => {
+                    if (entries.some((entry) => entry.id === timeEntry.id)) {
+                        return entries.map((entry) =>
+                            entry.id === timeEntry.id ? timeEntry : entry
+                        );
+                    }
+                    // Only prepend to the unfiltered list. Calendar and other
+                    // filtered lists refetch on settle to establish membership.
+                    return queryKey.length === listKey.length && pageIndex === 0
+                        ? [timeEntry, ...entries]
+                        : entries;
+                },
+                listKey
+            );
             // Only clear the running entry if the cache still holds the entry
             // being stopped, a follow-up create (e.g. a break) may have
             // already written its optimistic entry here
