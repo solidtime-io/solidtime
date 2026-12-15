@@ -778,7 +778,8 @@ class TimeEntryController extends Controller
                 'task',
             ])
             ->whereIn('id', $ids)
-            ->get();
+            ->get()
+            ->keyBy('id');
 
         $changes = $request->validated('changes');
         $canUseBillableRates = $this->canUseBillableRates($organization);
@@ -813,7 +814,7 @@ class TimeEntryController extends Controller
 
         foreach ($ids as $id) {
             /** @var TimeEntry|null $timeEntry */
-            $timeEntry = $timeEntries->firstWhere('id', $id);
+            $timeEntry = $timeEntries->get($id);
             if ($timeEntry === null) {
                 // Note: ID wrong or time entry in different organization
                 $error->push($id);
@@ -942,14 +943,15 @@ class TimeEntryController extends Controller
                 'task',
             ])
             ->whereIn('id', $ids)
-            ->get();
+            ->get()
+            ->keyBy('id');
 
         $success = new Collection;
         $error = new Collection;
 
         foreach ($ids as $id) {
             /** @var TimeEntry|null $timeEntry */
-            $timeEntry = $timeEntries->firstWhere('id', $id);
+            $timeEntry = $timeEntries->get($id);
             if ($timeEntry === null) {
                 // Note: ID wrong or time entry in different organization
                 $error->push($id);
