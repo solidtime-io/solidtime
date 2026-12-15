@@ -11,9 +11,6 @@ import type { CalendarSuggestion } from './suggestionTypes';
 import type { EventTimeDisplay } from './calendarSettings';
 import { CheckIcon, XMarkIcon } from '@heroicons/vue/20/solid';
 
-// Below this, the inline add/dismiss buttons would overlap the label
-const SUGGESTION_BUTTONS_MIN_HEIGHT = 44;
-
 const props = defineProps<{
     dayStr: string;
     totalGridHeight: number;
@@ -80,6 +77,30 @@ function runRange(run: ActivityRun): ActivityRunRange {
         top: run.top,
         height: run.height,
     };
+}
+
+// Rows of activity that fit in a suggestion card under its title and description,
+// leaving room for the add/dismiss buttons at the bottom of narrow cards
+const SUGGESTION_HEADER_PX = 44;
+const SUGGESTION_ACTIVITY_ROW_PX = 13;
+const SUGGESTION_BUTTONS_PX = 18;
+const MAX_SUGGESTION_ACTIVITIES = 4;
+
+function suggestionCardActivities(sbox: SuggestionBox) {
+    const rows = Math.floor(
+        (sbox.height - SUGGESTION_HEADER_PX - SUGGESTION_BUTTONS_PX) / SUGGESTION_ACTIVITY_ROW_PX
+    );
+    if (rows < 1) return [];
+    // One row per app: the card is too small for window titles (the tooltip has them)
+    const byApp = new Map<string, { appName: string; icon?: string | null; share: number }>();
+    for (const activity of props.getSuggestionActivity(sbox.suggestion).summary.activities) {
+        const app = byApp.get(activity.appName);
+        if (app) app.share += activity.share;
+        else byApp.set(activity.appName, { ...activity, share: activity.share });
+    }
+    return [...byApp.values()]
+        .sort((a, b) => b.share - a.share)
+        .slice(0, Math.min(rows, MAX_SUGGESTION_ACTIVITIES));
 }
 
 function isRunSelected(run: ActivityRun): boolean {
@@ -212,7 +233,7 @@ const emit = defineEmits<{
                                 :aria-label="getSuggestionBoxLabel(sbox)"
                                 @keydown.enter.prevent="emit('open-suggestion', sbox.suggestion)"
                                 @keydown.space.prevent="emit('open-suggestion', sbox.suggestion)">
-                                <div class="flex items-center gap-1 min-w-0">
+                                <div class="suggestion-title flex items-center gap-1 min-w-0">
                                     <span
                                         v-if="sbox.suggestion.projectName"
                                         class="w-1.5 h-1.5 rounded-full shrink-0"
@@ -229,13 +250,31 @@ const emit = defineEmits<{
                                     class="truncate text-muted-foreground">
                                     {{ sbox.suggestion.description }}
                                 </div>
+                                <!-- The apps behind it, as many as fit: small and set apart, so it reads as detail -->
+                                <div
+                                    v-if="suggestionCardActivities(sbox).length"
+                                    class="mt-1 border-t border-card-background-separator pt-0.5 text-[10px] leading-[13px] text-text-tertiary">
+                                    <div
+                                        v-for="activity in suggestionCardActivities(sbox)"
+                                        :key="activity.appName"
+                                        class="flex items-center gap-1">
+                                        <img
+                                            v-if="activity.icon"
+                                            :src="activity.icon"
+                                            :alt="activity.appName"
+                                            class="h-2.5 w-2.5 shrink-0 rounded-sm opacity-80" />
+                                        <span class="truncate">{{ activity.appName }}</span>
+                                        <span class="ml-auto shrink-0 tabular-nums"
+                                            >{{ Math.round(activity.share * 100) }}%</span
+                                        >
+                                    </div>
+                                </div>
                             </div>
 
-                            <!-- Bottom corner, so they never cover the label; short blocks use the
-                     context menu instead -->
+                            <!-- Top corner when the block is wide enough, else bottom corner when it's tall
+                                 enough (see .suggestion-actions); tiny blocks use the context menu instead -->
                             <div
-                                v-if="sbox.height >= SUGGESTION_BUTTONS_MIN_HEIGHT"
-                                class="absolute bottom-0.5 right-0.5 flex items-center gap-0.5 opacity-0 group-hover/suggestion:opacity-100 focus-within:opacity-100">
+                                class="suggestion-actions absolute right-0.5 items-center gap-0.5 opacity-0 group-hover/suggestion:opacity-100 focus-within:opacity-100">
                                 <button
                                     type="button"
                                     class="rounded p-0.5 text-text-secondary hover:bg-black/5 hover:text-foreground dark:hover:bg-white/5"
@@ -577,6 +616,30 @@ const emit = defineEmits<{
 .fc-suggestion {
     background-color: var(--theme-color-card-background);
     border: 1px dashed var(--theme-color-input-border);
+    /* Its size is set inline, so the add/dismiss buttons can query it */
+    container-type: size;
+}
+.suggestion-actions {
+    display: none;
+}
+@container (min-height: 44px) {
+    .suggestion-actions {
+        display: flex;
+        bottom: 2px;
+    }
+}
+/* Wide enough to keep the buttons beside the title */
+@container (min-width: 140px) {
+    .suggestion-actions {
+        display: flex;
+        top: 2px;
+        bottom: auto;
+    }
+    /* Room for the buttons only while they show, so the title isn't cut short otherwise */
+    .fc-suggestion:hover .suggestion-title,
+    .fc-suggestion:focus-within .suggestion-title {
+        padding-right: 2.75rem;
+    }
 }
 :global(.dark) .fc-suggestion:hover {
     background-color: color-mix(in srgb, white 8%, var(--theme-color-card-background));

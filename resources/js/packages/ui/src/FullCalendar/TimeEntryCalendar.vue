@@ -19,7 +19,7 @@ import {
     getLocalizedDayJs,
     getLocalizedDayJsFromMinutes,
 } from '../utils/time';
-import { parseActivityPeriods, summarizeActivity } from './activitySummary';
+import { parseActivityPeriods, summarizeActivity, type ActivitySummary } from './activitySummary';
 import { LoadingSpinner, TimeEntryCreateModal, TimeEntryEditModal } from '..';
 import BreakCreateModal from '../TimeEntry/BreakCreateModal.vue';
 import FullCalendarDayHeader from './FullCalendarDayHeader.vue';
@@ -409,23 +409,37 @@ function openSuggestion(suggestion: CalendarSuggestion) {
     openSuggestionModal(suggestion);
 }
 
-// The activity a suggestion is based on, shown when hovering it
+// The activity a suggestion is based on, shown in its card and when hovering it.
+// Summarized once per change of the suggestions or activity, not on every render.
 const parsedActivityPeriods = computed(() => parseActivityPeriods(props.activityPeriods ?? []));
 
+const suggestionActivity = computed(() => {
+    const byId = new Map<string, { summary: ActivitySummary; activeLabel: string }>();
+    for (const suggestion of props.suggestions ?? []) {
+        const summary = summarizeActivity(
+            parsedActivityPeriods.value,
+            Date.parse(suggestion.start),
+            Date.parse(suggestion.end)
+        );
+        byId.set(suggestion.id, {
+            summary,
+            activeLabel: formatHumanReadableDuration(
+                Math.round(summary.activeSeconds),
+                organization?.value?.interval_format,
+                organization?.value?.number_format
+            ),
+        });
+    }
+    return byId;
+});
+
+const NO_SUGGESTION_ACTIVITY = {
+    summary: { activeSeconds: 0, activities: [] },
+    activeLabel: '',
+};
+
 function getSuggestionActivity(suggestion: CalendarSuggestion) {
-    const summary = summarizeActivity(
-        parsedActivityPeriods.value,
-        Date.parse(suggestion.start),
-        Date.parse(suggestion.end)
-    );
-    return {
-        summary,
-        activeLabel: formatHumanReadableDuration(
-            Math.round(summary.activeSeconds),
-            organization?.value?.interval_format,
-            organization?.value?.number_format
-        ),
-    };
+    return suggestionActivity.value.get(suggestion.id) ?? NO_SUGGESTION_ACTIVITY;
 }
 
 // Opens the create modal prefilled with the suggestion
