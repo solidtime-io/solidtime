@@ -2227,8 +2227,8 @@ test.describe('Activity Plugin Overlays', () => {
             }
         }, todayStr);
 
-        // Activity boxes should appear
-        const activityBoxes = page.locator('.activity-status-box');
+        // Activity runs should appear: the labelled active period and the idle one
+        const activityBoxes = page.locator('.activity-run');
         await expect(activityBoxes.first()).toBeVisible({ timeout: 10000 });
         const count = await activityBoxes.count();
         expect(count).toBeGreaterThanOrEqual(2);
@@ -2259,8 +2259,8 @@ test.describe('Activity Plugin Overlays', () => {
             }
         }, todayStr);
 
-        const activeBox = page.locator('.activity-status-box.active');
-        const idleBox = page.locator('.activity-status-box.idle');
+        const activeBox = page.locator('.activity-run:not(.activity-run-idle)');
+        const idleBox = page.locator('.activity-run.activity-run-idle');
         await expect(activeBox.first()).toBeVisible({ timeout: 10000 });
         await expect(idleBox.first()).toBeVisible({ timeout: 10000 });
     });
@@ -2486,8 +2486,8 @@ test.describe('Selection & Drag-to-Create Details', () => {
         await page.mouse.down();
         await page.mouse.move(endBox!.x + endBox!.width / 2, endBox!.y + 2, { steps: 10 });
 
-        // Selection highlight should be visible (bg-accent border-primary class)
-        const selectionMirror = page.locator('.bg-accent.border-primary');
+        // Selection highlight should be visible
+        const selectionMirror = page.locator('.selection-fill');
         await expect(selectionMirror.first()).toBeVisible();
 
         // Release mouse
@@ -2502,7 +2502,12 @@ test.describe('Selection & Drag-to-Create Details', () => {
         await expect(page.getByText('Calendar Settings')).toBeVisible();
         await page.getByLabel('Snap Interval').click();
         await page.getByRole('option', { name: '30 min' }).click();
-        await page.keyboard.press('Escape');
+        // A press while the popover is open only closes it, so close it before dragging.
+        // The first Escape can land on the closing select, so retry until it's gone
+        await expect(async () => {
+            await page.keyboard.press('Escape');
+            await expect(page.getByText('Calendar Settings')).toBeHidden({ timeout: 1000 });
+        }).toPass({ timeout: 10000 });
 
         await scrollCalendarToTime(page, '09:00:00');
 

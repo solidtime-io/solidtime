@@ -1,8 +1,15 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import FullCalendarEventContent from './FullCalendarEventContent.vue';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '..';
-import type { DayEvent, ActivityBox } from './calendarTypes';
+import type { DayEvent, ActivityBox, ActivityRunRange, SuggestionBox } from './calendarTypes';
 import type { WindowActivityInPeriod } from './activityTypes';
+import { overlaps, type ActivityRun } from './activityRuns';
+import ActivitySummaryList from './ActivitySummaryList.vue';
+import type { ActivitySummary } from './activitySummary';
+import type { CalendarSuggestion } from './suggestionTypes';
+import type { EventTimeDisplay } from './calendarSettings';
+import { CheckIcon, XMarkIcon } from '@heroicons/vue/20/solid';
 
 const props = defineProps<{
     dayStr: string;
@@ -14,6 +21,11 @@ const props = defineProps<{
     getEventStyle: (dayEvent: DayEvent, dayStr: string) => Record<string, string>;
     getEventOpacityClass: (dayEvent: DayEvent, dayStr: string) => string;
     getEventDurationSeconds: (dayEvent: DayEvent, dayStr: string) => number;
+    getEventTimeRange: (
+        dayEvent: DayEvent,
+        dayStr: string
+    ) => { start: string; end: string | null };
+    eventTimeDisplay: EventTimeDisplay;
 
     // Drag state
     isDragging: boolean;
@@ -28,13 +40,20 @@ const props = defineProps<{
     showNowIndicator: boolean;
     nowIndicatorTop: number;
 
-    // Activity boxes
-    activityBoxes: ActivityBox[];
+    // Suggestions
+    suggestionBoxes: SuggestionBox[];
+    getSuggestionBoxLabel: (box: SuggestionBox) => string;
+    getSuggestionActivity: (suggestion: CalendarSuggestion) => {
+        summary: ActivitySummary;
+        activeLabel: string;
+    };
+
+    // Activity, grouped into runs
+    activityRuns: ActivityRun[];
     getActivityBoxLabel: (box: ActivityBox) => string;
     getActivityBoxActivities: (box: ActivityBox) => WindowActivityInPeriod[];
     getActivityPercentage: (count: number, total: number) => string;
     getActivityText: (activity: WindowActivityInPeriod) => string;
-    getTopActivity: (box: ActivityBox) => WindowActivityInPeriod | null;
     isDayView: boolean;
 
     // Selection
@@ -46,17 +65,117 @@ const props = defineProps<{
     selectionHeight: number;
     selectionEndTop: number;
     selectionEndHeight: number;
+    // Pixel range of the current selection in this column; activity under it is highlighted
+    selectionRange: { top: number; height: number } | null;
 }>();
 
-function isUncoveredByEvents(abox: ActivityBox): boolean {
-    return !props.dayEvents.some((de) => {
-        const eTop = de.top;
-        const eBottom = de.top + de.height;
-        const aTop = abox.top;
-        const aBottom = abox.top + abox.height;
-        return eTop < aBottom && eBottom > aTop;
-    });
+function runRange(run: ActivityRun): ActivityRunRange {
+    return {
+        dateStr: props.dayStr,
+        start: run.summary.period.start,
+        end: run.summary.period.end,
+        top: run.top,
+        height: run.height,
+    };
 }
+
+// Rows of activity that fit in a suggestion card under its title and description,
+// leaving room for the add/dismiss buttons at the bottom of narrow cards
+const SUGGESTION_HEADER_PX = 44;
+const SUGGESTION_ACTIVITY_ROW_PX = 13;
+const SUGGESTION_BUTTONS_PX = 18;
+const MAX_SUGGESTION_ACTIVITIES = 4;
+
+function suggestionCardActivities(sbox: SuggestionBox) {
+    const rows = Math.floor(
+        (sbox.height - SUGGESTION_HEADER_PX - SUGGESTION_BUTTONS_PX) / SUGGESTION_ACTIVITY_ROW_PX
+    );
+    if (rows < 1) return [];
+    // One row per app: the card is too small for window titles (the tooltip has them)
+    const byApp = new Map<string, { appName: string; icon?: string | null; share: number }>();
+    for (const activity of props.getSuggestionActivity(sbox.suggestion).summary.activities) {
+        const app = byApp.get(activity.appName);
+        if (app) app.share += activity.share;
+        else byApp.set(activity.appName, { ...activity, share: activity.share });
+    }
+    return [...byApp.values()]
+        .sort((a, b) => b.share - a.share)
+        .slice(0, Math.min(rows, MAX_SUGGESTION_ACTIVITIES));
+}
+
+function isRunSelected(run: ActivityRun): boolean {
+    return (
+        !!props.selectionRange &&
+        overlaps(props.selectionRange.top, props.selectionRange.height, run)
+    );
+}
+
+// Selection range drawn in this column, grown to cover the activity it touches
+const selectionOutline = computed<{ top: number; height: number } | null>(() => {
+    if (!props.showSelection) return null;
+    let range: { top: number; height: number } | null = null;
+    if (props.isSelectionStart) {
+        range = { top: props.selectionTop, height: props.selectionHeight };
+    } else if (props.isSelectionIntermediate) {
+        range = { top: 0, height: props.totalGridHeight };
+    } else if (props.isSelectionEnd) {
+        range = { top: props.selectionEndTop, height: props.selectionEndHeight };
+    }
+    if (!range) return null;
+    let top = range.top;
+    let bottom = range.top + range.height;
+    // Like the selection itself, it doesn't grow past neighbouring entries
+    let minTop = -Infinity;
+    let maxBottom = Infinity;
+    for (const dayEvent of props.dayEvents) {
+        const eventBottom = dayEvent.top + dayEvent.height;
+        if (eventBottom <= range.top) minTop = Math.max(minTop, eventBottom);
+        else if (dayEvent.top >= bottom) maxBottom = Math.min(maxBottom, dayEvent.top);
+    }
+    for (const run of props.activityRuns) {
+        if (run.kind === 'idle' || !overlaps(range.top, range.height, run)) continue;
+        top = Math.min(top, Math.max(run.top, minTop));
+        bottom = Math.max(bottom, Math.min(run.top + run.height, maxBottom));
+    }
+    return { top, height: bottom - top };
+});
+
+// The gray selection fill, minus the rows of column-wide activity runs
+// (those highlight themselves instead)
+const selectionFillSegments = computed(() => {
+    const outline = selectionOutline.value;
+    if (!outline) return [];
+    const segments: { top: number; height: number }[] = [];
+    let cursor = outline.top;
+    const bottom = outline.top + outline.height;
+    for (const run of props.activityRuns) {
+        if (run.kind !== 'labelled') continue;
+        const runBottom = run.top + run.height;
+        if (runBottom <= cursor || run.top >= bottom) continue;
+        if (run.top > cursor) segments.push({ top: cursor, height: run.top - cursor });
+        cursor = Math.max(cursor, runBottom);
+    }
+    if (cursor < bottom) segments.push({ top: cursor, height: bottom - cursor });
+    return segments;
+});
+
+// The blue line inside a selection: only alongside activity (not idle time or
+// empty slots), joined across activity runs that touch
+const selectionLineSegments = computed(() => {
+    const outline = selectionOutline.value;
+    if (!outline) return [];
+    const segments: { top: number; height: number }[] = [];
+    for (const run of props.activityRuns) {
+        if (run.kind === 'idle' || !overlaps(run.top, run.height, outline)) continue;
+        const last = segments[segments.length - 1];
+        if (last && run.top <= last.top + last.height + 0.5) {
+            last.height = Math.max(last.height, run.top + run.height - last.top);
+        } else {
+            segments.push({ top: run.top, height: run.height });
+        }
+    }
+    return segments;
+});
 
 const emit = defineEmits<{
     (e: 'event-pointerdown', event: PointerEvent, dayEvent: DayEvent): void;
@@ -65,9 +184,15 @@ const emit = defineEmits<{
         e: 'resizer-pointerdown',
         event: PointerEvent,
         dayEvent: DayEvent,
-        edge: 'start' | 'end'
+        edge: 'start' | 'end',
+        dayStr: string
     ): void;
-    (e: 'activity-pointerdown', event: PointerEvent): void;
+    (e: 'activity-pointerdown', event: PointerEvent, range: ActivityRunRange): void;
+    (e: 'accept-suggestion', suggestion: CalendarSuggestion): void;
+    (e: 'dismiss-suggestion', suggestion: CalendarSuggestion): void;
+    (e: 'open-suggestion', suggestion: CalendarSuggestion): void;
+    (e: 'suggestion-contextmenu', suggestion: CalendarSuggestion): void;
+    (e: 'activity-contextmenu', box: ActivityBox): void;
 }>();
 </script>
 
@@ -86,6 +211,107 @@ const emit = defineEmits<{
                 'fc-events-inset': hasActivityStatus && !isDayView,
                 'fc-events-inset-expanded': hasActivityStatus && isDayView,
             }">
+            <TooltipProvider
+                :disable-hoverable-content="true"
+                :delay-duration="300"
+                :disabled="showSelection">
+                <Tooltip v-for="sbox in suggestionBoxes" :key="'suggestion-' + sbox.suggestion.id">
+                    <TooltipTrigger as-child>
+                        <div
+                            class="fc-suggestion group/suggestion pointer-events-auto absolute inset-x-0 rounded-sm text-xs overflow-hidden cursor-pointer has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-ring"
+                            :style="{
+                                top: sbox.top + 'px',
+                                height: sbox.height + 'px',
+                            }"
+                            data-testid="calendar_suggestion"
+                            @click="emit('open-suggestion', sbox.suggestion)"
+                            @contextmenu="emit('suggestion-contextmenu', sbox.suggestion)">
+                            <div
+                                class="h-full px-1 py-0.5 focus-visible:outline-none"
+                                role="button"
+                                tabindex="0"
+                                :aria-label="getSuggestionBoxLabel(sbox)"
+                                @keydown.enter.prevent="emit('open-suggestion', sbox.suggestion)"
+                                @keydown.space.prevent="emit('open-suggestion', sbox.suggestion)">
+                                <div class="suggestion-title flex items-center gap-1 min-w-0">
+                                    <span
+                                        v-if="sbox.suggestion.projectName"
+                                        class="w-1.5 h-1.5 rounded-full shrink-0"
+                                        :style="{
+                                            backgroundColor:
+                                                sbox.suggestion.projectColor || '#9ca3af',
+                                        }"></span>
+                                    <span class="truncate font-medium text-foreground">
+                                        {{ sbox.suggestion.projectName || 'Untracked activity' }}
+                                    </span>
+                                </div>
+                                <div
+                                    v-if="sbox.suggestion.description && sbox.height >= 32"
+                                    class="truncate text-muted-foreground">
+                                    {{ sbox.suggestion.description }}
+                                </div>
+                                <!-- The apps behind it, as many as fit: small and set apart, so it reads as detail -->
+                                <div
+                                    v-if="suggestionCardActivities(sbox).length"
+                                    class="mt-1 border-t border-card-background-separator pt-0.5 text-[10px] leading-[13px] text-text-tertiary">
+                                    <div
+                                        v-for="activity in suggestionCardActivities(sbox)"
+                                        :key="activity.appName"
+                                        class="flex items-center gap-1">
+                                        <img
+                                            v-if="activity.icon"
+                                            :src="activity.icon"
+                                            :alt="activity.appName"
+                                            class="h-2.5 w-2.5 shrink-0 rounded-sm opacity-80" />
+                                        <span class="truncate">{{ activity.appName }}</span>
+                                        <span class="ml-auto shrink-0 tabular-nums"
+                                            >{{ Math.round(activity.share * 100) }}%</span
+                                        >
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Top corner when the block is wide enough, else bottom corner when it's tall
+                                 enough (see .suggestion-actions); tiny blocks use the context menu instead -->
+                            <div
+                                class="suggestion-actions absolute right-0.5 items-center gap-0.5 opacity-0 group-hover/suggestion:opacity-100 focus-within:opacity-100">
+                                <button
+                                    type="button"
+                                    class="rounded p-0.5 text-text-secondary hover:bg-black/5 hover:text-foreground dark:hover:bg-white/5"
+                                    aria-label="Add suggested time entry"
+                                    title="Add"
+                                    data-testid="calendar_suggestion_accept"
+                                    @click.stop="emit('accept-suggestion', sbox.suggestion)">
+                                    <CheckIcon class="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                    type="button"
+                                    class="rounded p-0.5 text-muted-foreground hover:bg-black/5 hover:text-foreground dark:hover:bg-white/5"
+                                    aria-label="Dismiss suggestion"
+                                    title="Dismiss"
+                                    data-testid="calendar_suggestion_dismiss"
+                                    @click.stop="emit('dismiss-suggestion', sbox.suggestion)">
+                                    <XMarkIcon class="h-3.5 w-3.5" />
+                                </button>
+                            </div>
+                        </div>
+                    </TooltipTrigger>
+                    <TooltipContent
+                        :side="isDayView ? 'right' : 'left'"
+                        align="start"
+                        :side-offset="8"
+                        data-testid="calendar_suggestion_tooltip">
+                        <div class="max-w-[300px]">
+                            <div class="font-semibold">{{ getSuggestionBoxLabel(sbox) }}</div>
+                            <ActivitySummaryList v-bind="getSuggestionActivity(sbox.suggestion)" />
+                            <div v-if="sbox.suggestion.hint" class="mt-1.5 opacity-70">
+                                {{ sbox.suggestion.hint }}
+                            </div>
+                        </div>
+                    </TooltipContent>
+                </Tooltip>
+            </TooltipProvider>
+
             <div
                 v-for="dayEvent in dayEvents"
                 :key="dayEvent.event.id"
@@ -114,7 +340,7 @@ const emit = defineEmits<{
                     v-if="!dayEvent.isClippedStart"
                     class="fc-event-resizer fc-event-resizer-start absolute z-[99] w-full h-3 left-0 top-[-2px] cursor-row-resize flex items-center justify-center opacity-0 group-hover:opacity-100"
                     @pointerdown.stop.prevent="
-                        emit('resizer-pointerdown', $event, dayEvent, 'start')
+                        emit('resizer-pointerdown', $event, dayEvent, 'start', dayStr)
                     "></div>
                 <div class="px-1 py-0.5 h-full overflow-hidden">
                     <FullCalendarEventContent
@@ -124,13 +350,16 @@ const emit = defineEmits<{
                         :client-name="dayEvent.event.client?.name"
                         :is-break="dayEvent.event.isBreak"
                         :is-misplaced-break="dayEvent.event.isMisplacedBreak"
-                        :duration-seconds="getEventDurationSeconds(dayEvent, dayStr)" />
+                        :duration-seconds="getEventDurationSeconds(dayEvent, dayStr)"
+                        :start="getEventTimeRange(dayEvent, dayStr).start"
+                        :end="getEventTimeRange(dayEvent, dayStr).end"
+                        :time-display="eventTimeDisplay" />
                 </div>
                 <div
                     v-if="!dayEvent.event.isRunning && !dayEvent.isClippedEnd"
                     class="fc-event-resizer fc-event-resizer-end absolute z-[99] w-full h-3 left-0 bottom-[-2px] cursor-row-resize flex items-center justify-center opacity-0 group-hover:opacity-100"
                     @pointerdown.stop.prevent="
-                        emit('resizer-pointerdown', $event, dayEvent, 'end')
+                        emit('resizer-pointerdown', $event, dayEvent, 'end', dayStr)
                     "></div>
             </div>
         </div>
@@ -140,54 +369,51 @@ const emit = defineEmits<{
             class="fc-timegrid-now-indicator-line absolute left-0 right-0 border-t-2 border-red-500 z-50 pointer-events-none"
             :style="{ top: nowIndicatorTop + 'px' }"></div>
 
-        <TooltipProvider :disable-hoverable-content="true" :delay-duration="0">
-            <Tooltip v-for="(abox, ai) in activityBoxes" :key="'activity-' + ai">
+        <!-- One element per run of activity: the hover target, tooltip anchor and click area -->
+        <TooltipProvider
+            :disable-hoverable-content="true"
+            :delay-duration="0"
+            :disabled="showSelection">
+            <Tooltip v-for="run in activityRuns" :key="'run-' + run.top">
                 <TooltipTrigger as-child>
                     <div
-                        class="activity-status-box"
-                        :class="[
-                            abox.isIdle ? 'idle' : 'active',
-                            {
-                                'activity-status-box-expanded': isDayView,
-                                'activity-status-box-uncovered':
-                                    !isDayView &&
-                                    !abox.isIdle &&
-                                    getTopActivity(abox) &&
-                                    isUncoveredByEvents(abox),
-                            },
-                        ]"
-                        :style="{ top: abox.top + 'px', height: abox.height + 'px' }"
-                        @pointerdown="emit('activity-pointerdown', $event)">
-                        <div
-                            v-if="
-                                !abox.isIdle &&
-                                getTopActivity(abox) &&
-                                abox.height >= 16 &&
-                                (isDayView || isUncoveredByEvents(abox))
-                            "
-                            class="activity-status-content">
+                        class="activity-run"
+                        :class="{
+                            'activity-run-labelled': run.kind === 'labelled',
+                            'activity-run-idle': run.kind === 'idle',
+                            'activity-run-expanded': isDayView && run.kind === 'labelled',
+                            'activity-run-selected': isRunSelected(run),
+                        }"
+                        :style="{ top: run.top + 'px', height: run.height + 'px' }"
+                        @pointerdown.stop="emit('activity-pointerdown', $event, runRange(run))"
+                        @contextmenu="emit('activity-contextmenu', run.summary)">
+                        <div v-if="run.label" class="activity-status-content">
                             <img
-                                v-if="getTopActivity(abox)?.icon"
-                                :src="getTopActivity(abox)!.icon!"
-                                :alt="getTopActivity(abox)!.appName"
+                                v-if="run.label!.icon"
+                                :src="run.label!.icon!"
+                                :alt="run.label!.appName"
                                 class="activity-status-icon" />
                             <div v-else class="activity-status-icon-fallback">
-                                {{ getTopActivity(abox)!.appName.charAt(0).toUpperCase() }}
+                                {{ run.label!.appName.charAt(0).toUpperCase() }}
                             </div>
                             <span class="activity-status-label">
-                                {{ getTopActivity(abox)!.label || getTopActivity(abox)!.appName }}
+                                {{ run.label!.label || run.label!.appName }}
                             </span>
                         </div>
                     </div>
                 </TooltipTrigger>
-                <TooltipContent :side="isDayView ? 'right' : 'left'" :side-offset="8">
-                    <template v-if="getActivityBoxActivities(abox).length === 0">
-                        {{ getActivityBoxLabel(abox) }}
+                <TooltipContent :side="isDayView ? 'right' : 'left'" align="start" :side-offset="8">
+                    <template v-if="getActivityBoxActivities(run.summary).length === 0">
+                        {{ getActivityBoxLabel(run.summary) }}
                     </template>
                     <div v-else class="max-w-[300px]">
-                        <div class="font-semibold mb-2">{{ getActivityBoxLabel(abox) }}</div>
+                        <div class="font-semibold mb-2">
+                            {{ getActivityBoxLabel(run.summary) }}
+                        </div>
                         <div
-                            v-for="(activity, actIdx) in getActivityBoxActivities(abox).slice(0, 5)"
+                            v-for="(activity, actIdx) in getActivityBoxActivities(
+                                run.summary
+                            ).slice(0, 5)"
                             :key="actIdx"
                             class="mt-1 text-[11px] opacity-90 flex items-center gap-1.5">
                             <img
@@ -204,7 +430,7 @@ const emit = defineEmits<{
                                 {{
                                     getActivityPercentage(
                                         activity.count,
-                                        getActivityBoxActivities(abox).reduce(
+                                        getActivityBoxActivities(run.summary).reduce(
                                             (sum, a) => sum + a.count,
                                             0
                                         )
@@ -214,36 +440,31 @@ const emit = defineEmits<{
                             </span>
                         </div>
                         <div
-                            v-if="getActivityBoxActivities(abox).length > 5"
+                            v-if="getActivityBoxActivities(run.summary).length > 5"
                             class="mt-1 text-[11px] opacity-70 italic">
-                            ...and {{ getActivityBoxActivities(abox).length - 5 }} more
+                            ...and
+                            {{ getActivityBoxActivities(run.summary).length - 5 }}
+                            more
                         </div>
                     </div>
                 </TooltipContent>
             </Tooltip>
         </TooltipProvider>
 
-        <div
-            v-if="showSelection && isSelectionStart"
-            class="absolute inset-x-0 pointer-events-none bg-accent border border-primary z-[2]"
-            :style="{
-                top: selectionTop + 'px',
-                height: selectionHeight + 'px',
-            }"></div>
-        <div
-            v-if="showSelection && isSelectionIntermediate"
-            class="absolute inset-x-0 pointer-events-none bg-accent border border-primary z-[2]"
-            :style="{
-                top: '0px',
-                height: totalGridHeight + 'px',
-            }"></div>
-        <div
-            v-if="showSelection && isSelectionEnd"
-            class="absolute inset-x-0 pointer-events-none bg-accent border border-primary z-[2]"
-            :style="{
-                top: selectionEndTop + 'px',
-                height: selectionEndHeight + 'px',
-            }"></div>
+        <!-- Drag-to-create selection: the faint blue fill skips rows with activity, which
+             highlight themselves instead; the outline frames the whole range -->
+        <template v-if="selectionOutline">
+            <div
+                v-for="segment in selectionFillSegments"
+                :key="'selection-fill-' + segment.top"
+                class="selection-fill absolute pointer-events-none z-[2]"
+                :style="{ top: segment.top + 'px', height: segment.height + 'px' }"></div>
+            <div
+                v-for="segment in selectionLineSegments"
+                :key="'selection-line-' + segment.top"
+                class="selection-line absolute pointer-events-none z-[11]"
+                :style="{ top: segment.top + 'px', height: segment.height + 'px' }"></div>
+        </template>
 
         <div
             v-if="isDragging && dragPreview"
@@ -258,6 +479,13 @@ const emit = defineEmits<{
 </template>
 
 <style scoped>
+/* Outline only, so the activity stripe underneath stays the main signal.
+   Tailwind opacity modifiers don't work on the plain var() color tokens,
+   so the hover fill is done here instead of with bg-card-background/60. */
+.fc-suggestion:hover {
+    background-color: color-mix(in srgb, var(--theme-color-card-background) 60%, transparent);
+}
+
 .fc-event-resizer::after {
     content: '';
     width: 24px;
@@ -298,75 +526,123 @@ const emit = defineEmits<{
     background-color: #ef4444;
 }
 
-.activity-status-box {
+/* One element per run: a rounded line on the left with a gap to the next run.
+   Same-app runs with a label also get a faint fill behind the label. Runs
+   without a label stay narrow so entries next to them remain clickable.
+   The element is square and covers its whole slot, so the pointer is never
+   in the gap between runs (rounded corners would leave holes in hit testing);
+   the gap and the rounding are only drawn, by the inset line and fill. */
+.activity-run {
+    --run-gap: 1.5px;
+    --run-fill: transparent;
     position: absolute;
-    width: 10px;
-    left: 0;
+    left: 2px;
+    width: 8px;
+    padding-top: var(--run-gap);
+    /* In front of the drag-to-create selection fill (z 2), which skips activity rows */
     z-index: 10;
     cursor: default;
     pointer-events: auto;
 }
-.activity-status-box::before {
+.activity-run::after {
     content: '';
     position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 5px;
-    transition: opacity 0.2s ease;
+    inset: var(--run-gap) 0;
+    /* Behind the line and label, inside the run's own stacking context */
+    z-index: -1;
+    border-radius: 3px;
+    background-color: var(--run-fill);
 }
-.activity-status-box.idle::before {
-    background-color: rgba(156, 163, 175, 0.1);
+.activity-run::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: var(--run-gap);
+    bottom: var(--run-gap);
+    width: 3px;
+    border-radius: 9999px;
+    background-color: rgba(14, 165, 233, 0.55);
 }
-.activity-status-box.idle:hover::before {
-    background-color: rgba(156, 163, 175, 0.5);
+.activity-run:hover::before {
+    background-color: rgb(14, 165, 233);
 }
-.activity-status-box.active::before {
-    background-color: rgba(14, 165, 233, 0.3);
+/* Inside a selection one connected line replaces the runs' own lines */
+.activity-run-selected::before {
+    opacity: 0;
 }
-.activity-status-box.active:hover::before {
-    background-color: rgba(14, 165, 233, 1);
+.activity-run-labelled {
+    width: calc(100% - 6px);
+    --run-fill: rgba(14, 165, 233, 0.05);
+}
+.activity-run-labelled:hover {
+    --run-fill: rgba(14, 165, 233, 0.1);
+}
+/* Selected (dragged over or clicked): the same faint blue as the rest of the
+   selection, filling the gaps so the selection reads as one area */
+.activity-run-labelled.activity-run-selected::after {
+    inset: 0;
+    border-radius: 0;
+}
+.activity-run-expanded {
+    width: 198px;
+}
+.activity-run-idle::before {
+    background-color: rgba(156, 163, 175, 0.3);
+}
+.activity-run-idle:hover::before {
+    background-color: rgba(156, 163, 175, 0.7);
 }
 
-/* Uncovered activity boxes in week view — fill column width */
-.activity-status-box-uncovered {
-    width: calc(100% - 4px);
-    border-radius: 3px;
-    overflow: hidden;
-}
-.activity-status-box-uncovered::before {
-    left: 0;
-    right: 0;
-    width: auto;
-}
-.activity-status-box-uncovered.active::before {
-    background-color: rgba(14, 165, 233, 0.12);
-}
-.activity-status-box-uncovered.active:hover::before {
-    background-color: rgba(14, 165, 233, 0.25);
+/* Lined up with the activity runs */
+.selection-fill {
+    left: 2px;
+    right: 4px;
+    border-radius: 4px;
+    background-color: rgba(14, 165, 233, 0.15);
 }
 
-/* Expanded activity boxes for day view */
-.activity-status-box-expanded {
-    width: 200px;
-    border-radius: 3px;
-    overflow: hidden;
+/* Replaces the selected runs' own lines with one connected line per stretch of activity */
+.selection-line {
+    left: 2px;
+    width: 3px;
+    border-radius: 9999px;
+    background-color: rgb(14, 165, 233);
 }
-.activity-status-box-expanded::before {
-    left: 0;
-    right: 0;
-    width: auto;
+.activity-run-labelled.activity-run-selected {
+    --run-fill: rgba(14, 165, 233, 0.15);
 }
-.activity-status-box-expanded.idle::before {
-    background-color: rgba(156, 163, 175, 0.08);
+
+/* Opaque, so grid lines and activity behind a suggestion don't show through */
+.fc-suggestion {
+    background-color: var(--theme-color-card-background);
+    border: 1px dashed var(--theme-color-input-border);
+    /* Its size is set inline, so the add/dismiss buttons can query it */
+    container-type: size;
 }
-.activity-status-box-expanded.idle:hover::before {
-    background-color: rgba(156, 163, 175, 0.2);
+.suggestion-actions {
+    display: none;
 }
-.activity-status-box-expanded.active::before {
-    background-color: rgba(14, 165, 233, 0.12);
+@container (min-height: 44px) {
+    .suggestion-actions {
+        display: flex;
+        bottom: 2px;
+    }
 }
-.activity-status-box-expanded.active:hover::before {
-    background-color: rgba(14, 165, 233, 0.25);
+/* Wide enough to keep the buttons beside the title */
+@container (min-width: 140px) {
+    .suggestion-actions {
+        display: flex;
+        top: 2px;
+        bottom: auto;
+    }
+    /* Room for the buttons only while they show, so the title isn't cut short otherwise */
+    .fc-suggestion:hover .suggestion-title,
+    .fc-suggestion:focus-within .suggestion-title {
+        padding-right: 2.75rem;
+    }
+}
+:global(.dark) .fc-suggestion:hover {
+    background-color: color-mix(in srgb, white 8%, var(--theme-color-card-background));
 }
 
 .activity-status-content {
@@ -375,8 +651,10 @@ const emit = defineEmits<{
     display: flex;
     align-items: center;
     gap: 4px;
-    padding: 2px 4px;
-    height: 100%;
+    /* Pinned to the top of the run, as tall as one slot */
+    padding: 0 4px 0 11px;
+    height: 24px;
+    max-height: 100%;
     overflow: hidden;
 }
 

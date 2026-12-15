@@ -43,6 +43,8 @@ describe('useContextMenu break actions', () => {
                 startHour: 0,
                 endHour: 24,
                 slotMinutes: 15,
+                eventTimeDisplay: 'duration' as const,
+                groupActivity: true,
             }),
             calendarEvents,
             pixelsToMinutesFromMidnight: () => 0,

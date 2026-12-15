@@ -5,6 +5,7 @@ import { getDayJsInstance, getLocalizedDayJs, getLocalizedDayJsFromMinutes } fro
 import type { CalendarSettings } from './calendarSettings';
 import type { CalendarEvent, DayEvent } from './calendarTypes';
 import { SLOT_HEIGHT } from './calendarTypes';
+import type { FindEdge, SnappedEdge } from './useEdgeSnapping';
 
 function snapTo(value: number, step: number): number {
     return Math.round(value / step) * step;
@@ -21,6 +22,7 @@ export function useEventResize(params: {
     pixelsToMinutesFromMidnight: (px: number) => number;
     getDayFromClientX: (clientX: number) => string | null;
     clientYToGridPixels: (clientY: number) => number;
+    findEdge?: FindEdge;
 }) {
     const isResizing = ref(false);
     const resizeEventId = ref<string | null>(null);
@@ -43,6 +45,18 @@ export function useEventResize(params: {
         const snapPx = (s.snapMinutes / s.slotMinutes) * SLOT_HEIGHT;
         const totalGridPx = params.minutesToPixels(endMin - startMin);
         return { s, startMin, endMin, snapPx, totalGridPx };
+    }
+
+    /** Neighbouring entry edge near the cursor on the resize's own day, if any. */
+    function edgeNearCursor(clientY: number): SnappedEdge | null {
+        if (!params.findEdge || !resizeOriginalEvent) return null;
+        const minutes = params.pixelsToMinutesFromMidnight(params.clientYToGridPixels(clientY));
+        return params.findEdge(resizeOriginalDayStr, minutes, resizeOriginalEvent.id);
+    }
+
+    /** Pixel position of an edge in the grid. */
+    function edgeToPixels(edge: SnappedEdge): number {
+        return params.minutesToPixels(edge.minutes - params.calendarSettings.value.startHour * 60);
     }
 
     /**
@@ -69,8 +83,15 @@ export function useEventResize(params: {
             );
         }
 
+        // Same-day resize stuck to a neighbouring entry: use its exact time
+        const edge = isCrossDay ? null : edgeNearCursor(clientY);
+
         if (resizeEdge.value === 'end') {
             const start = d(resizeOriginalEvent.timeEntry.start);
+            const bottom = resizeCurrentTop.value + resizeCurrentHeight.value;
+            if (edge && Math.abs(edgeToPixels(edge) - bottom) < 0.5) {
+                return { start, end: edge.time };
+            }
             const endDay =
                 isCrossDay && resizeCurrentDay.value
                     ? resizeCurrentDay.value
@@ -89,6 +110,9 @@ export function useEventResize(params: {
             const end = resizeOriginalEvent.isRunning
                 ? getLocalizedDayJs()
                 : d(resizeOriginalEvent.timeEntry.end!);
+            if (edge && Math.abs(edgeToPixels(edge) - resizeCurrentTop.value) < 0.5) {
+                return { start: edge.time, end };
+            }
             const startDay =
                 isCrossDay && resizeCurrentDay.value
                     ? resizeCurrentDay.value
@@ -141,7 +165,10 @@ export function useEventResize(params: {
         lastResizeClientY.value = e.clientY;
 
         const isCrossDay = resizeCurrentDay.value !== resizeOriginalDayStr;
-        const cursorSnapped = snapTo(params.clientYToGridPixels(e.clientY), snapPx);
+        const edge = isCrossDay ? null : edgeNearCursor(e.clientY);
+        const cursorSnapped = edge
+            ? edgeToPixels(edge)
+            : snapTo(params.clientYToGridPixels(e.clientY), snapPx);
 
         if (resizeEdge.value === 'end') {
             if (isCrossDay && resizeCurrentDay.value) {
@@ -261,9 +288,13 @@ export function useEventResize(params: {
         return result;
     });
 
-    const resizeLiveDurationSeconds = computed<number | null>(() => {
+    const resizeLiveTimes = computed<{ start: Dayjs; end: Dayjs } | null>(() => {
         if (!isResizing.value || !resizeOriginalEvent) return null;
-        const times = computeResizedTimes(lastResizeClientY.value);
+        return computeResizedTimes(lastResizeClientY.value);
+    });
+
+    const resizeLiveDurationSeconds = computed<number | null>(() => {
+        const times = resizeLiveTimes.value;
         if (!times) return null;
         const diff = times.end.diff(times.start, 'second');
         return diff > 0 ? diff : 0;
@@ -354,6 +385,7 @@ export function useEventResize(params: {
         resizeCurrentDay,
         resizeCrossDayPreviewsByDay,
         resizeLiveDurationSeconds,
+        resizeLiveTimes,
         getResizeOriginalDayStr,
         onResizerPointerDown,
     };

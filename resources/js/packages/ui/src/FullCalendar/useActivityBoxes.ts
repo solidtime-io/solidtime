@@ -6,6 +6,8 @@ import type { ActivityBox } from './calendarTypes';
 import type { Ref } from 'vue';
 import { getLocalizedDayJs } from '../utils/time';
 
+const NO_ACTIVITY_BOXES: ActivityBox[] = [];
+
 export function useActivityBoxes(params: {
     activityPeriods: () => ActivityPeriod[] | undefined;
     viewDays: ComputedRef<Dayjs[]>;
@@ -86,12 +88,22 @@ export function useActivityBoxes(params: {
         return boxes;
     });
 
+    // Grouped once per data change so each day column gets a stable array and
+    // doesn't re-render on unrelated updates (e.g. every pointer move while selecting)
+    const activityBoxesByDay = computed(() => {
+        const byDay: Record<string, ActivityBox[]> = {};
+        for (const box of activityBoxes.value) {
+            (byDay[box.dateStr] ??= []).push(box);
+        }
+        return byDay;
+    });
+
     function activityBoxesForDay(dateStr: string): ActivityBox[] {
-        return activityBoxes.value.filter((b) => b.dateStr === dateStr);
+        return activityBoxesByDay.value[dateStr] ?? NO_ACTIVITY_BOXES;
     }
 
     function dayHasActivityStatus(dateStr: string): boolean {
-        return activityBoxes.value.some((b) => b.dateStr === dateStr);
+        return !!activityBoxesByDay.value[dateStr];
     }
 
     return {

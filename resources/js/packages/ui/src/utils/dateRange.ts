@@ -103,6 +103,17 @@ export function getDateRangeLabel(
     return formatCompactRange(rangeStart, rangeEnd);
 }
 
+/** Month label for a range, e.g. "December 2026", or both months when it spans two. */
+export function getMonthRangeLabel(start: Dayjs, end: Dayjs): string {
+    if (start.year() !== end.year()) {
+        return `${start.format('MMM YYYY')} – ${end.format('MMM YYYY')}`;
+    }
+    if (start.month() !== end.month()) {
+        return `${start.format('MMM')} – ${end.format('MMM YYYY')}`;
+    }
+    return start.format('MMMM YYYY');
+}
+
 /** Shift an inclusive range by one period, preserving full calendar periods. */
 export function shiftDateRange(
     start: Dayjs,

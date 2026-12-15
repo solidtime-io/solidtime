@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+    computed,
     ref,
     watch,
     inject,
@@ -10,15 +11,21 @@ import {
     onDeactivated,
     onUnmounted,
 } from 'vue';
-import { useLocalStorage } from '@vueuse/core';
+import { useEventListener, useLocalStorage } from '@vueuse/core';
 import { useCssVariable } from '../utils/useCssVariable';
 import { useBreaksEnabled } from '../utils/useBreaksEnabled';
-import { getLocalizedDayJs, getLocalizedDayJsFromMinutes } from '../utils/time';
+import {
+    formatHumanReadableDuration,
+    getLocalizedDayJs,
+    getLocalizedDayJsFromMinutes,
+} from '../utils/time';
+import { parseActivityPeriods, summarizeActivity, type ActivitySummary } from './activitySummary';
 import { LoadingSpinner, TimeEntryCreateModal, TimeEntryEditModal } from '..';
 import BreakCreateModal from '../TimeEntry/BreakCreateModal.vue';
 import FullCalendarDayHeader from './FullCalendarDayHeader.vue';
 import CalendarToolbar from './CalendarToolbar.vue';
 import CalendarDayColumn from './CalendarDayColumn.vue';
+import SelectionRangeTooltip from './SelectionRangeTooltip.vue';
 import type { CalendarSettings } from './calendarSettings';
 import {
     ContextMenu,
@@ -35,18 +42,30 @@ import {
     PlusIcon,
     StopIcon,
     XMarkIcon,
+    SparklesIcon,
+    CheckIcon,
 } from '@heroicons/vue/20/solid';
 import { Coffee } from '@lucide/vue';
-import type { ActivityPeriod } from './activityTypes';
-import { SLOT_HEIGHT, TIME_AXIS_WIDTH, type DayEvent } from './calendarTypes';
+import type { ActivityPeriod, WindowActivityInPeriod } from './activityTypes';
+import {
+    SLOT_HEIGHT,
+    TIME_AXIS_WIDTH,
+    type ActivityBox,
+    type ActivityRunRange,
+    type DayEvent,
+} from './calendarTypes';
 import { useCalendarGrid } from './useCalendarGrid';
 import { useCalendarNavigation } from './useCalendarNavigation';
 import { useCalendarEvents } from './useCalendarEvents';
 import { useActivityBoxes } from './useActivityBoxes';
+import { useSuggestionBoxes } from './useSuggestionBoxes';
+import type { CalendarSuggestion } from './suggestionTypes';
 import { useEventDrag } from './useEventDrag';
 import { useEventResize } from './useEventResize';
-import { useSlotSelection } from './useSlotSelection';
+import { useSlotSelection, type ClickSelection } from './useSlotSelection';
+import { buildActivityRuns, type ActivityRun } from './activityRuns';
 import { useContextMenu } from './useContextMenu';
+import { useEdgeSnapping } from './useEdgeSnapping';
 import type {
     TimeEntry,
     Project,
@@ -60,8 +79,12 @@ import type {
 import type { Dayjs } from 'dayjs';
 
 const emit = defineEmits<{
-    (e: 'dates-change', payload: { start: Dayjs; end: Dayjs }): void;
+    // slotMinutes: grid scale, so activity can be grouped to match the grid
+    (e: 'dates-change', payload: { start: Dayjs; end: Dayjs; slotMinutes: number }): void;
     (e: 'refresh'): void;
+    (e: 'accept-suggestion', suggestion: CalendarSuggestion): void;
+    (e: 'dismiss-suggestion', suggestion: CalendarSuggestion): void;
+    (e: 'create-activity-rule', activity: WindowActivityInPeriod): void;
 }>();
 
 const props = defineProps<{
@@ -71,6 +94,9 @@ const props = defineProps<{
     clients: Client[];
     tags: Tag[];
     activityPeriods?: ActivityPeriod[];
+    suggestions?: CalendarSuggestion[];
+    // Offers "Create rule" for activity in the context menu (emits create-activity-rule)
+    enableActivityRules?: boolean;
     loading?: boolean;
 
     enableEstimatedTime: boolean;
@@ -92,6 +118,12 @@ const props = defineProps<{
 
 const newEventStart = ref<Dayjs | null>(null);
 const newEventEnd = ref<Dayjs | null>(null);
+const newEventDefaults = ref<{
+    description?: string;
+    project_id?: string | null;
+    task_id?: string | null;
+    billable?: boolean;
+} | null>(null);
 const showCreateBreakModal = ref(false);
 const newBreakStart = ref<Dayjs | null>(null);
 const newBreakEnd = ref<Dayjs | null>(null);
@@ -110,6 +142,8 @@ const calendarSettings = useLocalStorage<CalendarSettings>(
         startHour: 0,
         endHour: 24,
         slotMinutes: 15,
+        eventTimeDisplay: 'duration',
+        groupActivity: true,
     },
     { mergeDefaults: true }
 );
@@ -139,13 +173,15 @@ const {
     activeView,
     viewDays,
     rangeLabel,
+    monthLabel,
     emitDatesChange,
     handlePrev,
     handleNext,
     handleToday,
     handleChangeView,
 } = useCalendarNavigation({
-    onDatesChange: (payload) => emit('dates-change', payload),
+    onDatesChange: (payload) =>
+        emit('dates-change', { ...payload, slotMinutes: calendarSettings.value.slotMinutes }),
     scrollToCurrentTime: () => scrollToCurrentTime(),
     // Parse as local midnight in the user's timezone — getLocalizedDayJs would
     // treat the bare date as UTC midnight, landing on the previous local day
@@ -176,6 +212,8 @@ const {
     timeToMinutesFromMidnight,
 });
 
+const { findEdge } = useEdgeSnapping({ eventsByDay, calendarSettings });
+
 const {
     activityBoxesForDay,
     dayHasActivityStatus,
@@ -186,6 +224,13 @@ const {
     getTopActivity,
 } = useActivityBoxes({
     activityPeriods: () => props.activityPeriods,
+    viewDays,
+    calendarSettings,
+    minutesToPixels,
+});
+
+const { suggestionBoxesForDay, getSuggestionBoxLabel } = useSuggestionBoxes({
+    suggestions: () => props.suggestions,
     viewDays,
     calendarSettings,
     minutesToPixels,
@@ -205,6 +250,7 @@ const { isDragging, dragEventId, dragPreviewsByDay, onEventPointerDown } = useEv
         selectedTimeEntry.value = ev.timeEntry;
         showEditTimeEntryModal.value = true;
     },
+    findEdge,
 });
 
 const {
@@ -214,6 +260,7 @@ const {
     resizeCurrentHeight,
     resizeCrossDayPreviewsByDay,
     resizeLiveDurationSeconds,
+    resizeLiveTimes,
     getResizeOriginalDayStr,
     onResizerPointerDown,
 } = useEventResize({
@@ -227,10 +274,12 @@ const {
     pixelsToMinutesFromMidnight,
     getDayFromClientX,
     clientYToGridPixels,
+    findEdge,
 });
 
 const {
     isSelecting,
+    clickedRange,
     selectionDay,
     selectionTop,
     selectionHeight,
@@ -238,6 +287,7 @@ const {
     selectionEndTop,
     selectionEndHeight,
     selectionIntermediateDays,
+    liveSelectionRange,
     onSlotPointerDown,
     clearSelection,
 } = useSlotSelection({
@@ -252,6 +302,8 @@ const {
         newEventEnd.value = end;
         showCreateTimeEntryModal.value = true;
     },
+    findEdge,
+    expandRange: expandToActivity,
 });
 
 const {
@@ -291,10 +343,210 @@ const {
     emitRefresh: () => emit('refresh'),
 });
 
+// The suggestion that was right-clicked, offered as add, edit or dismiss
+const contextMenuSuggestion = ref<CalendarSuggestion | null>(null);
+
+// Apps of the activity box that was right-clicked, offered as "Create rule for ..."
+const contextMenuActivities = ref<WindowActivityInPeriod[]>([]);
+
+function onActivityContextMenu(box: ActivityBox) {
+    contextMenuActivities.value = [...(box.period.windowActivities ?? [])]
+        .sort((a, b) => b.count - a.count)
+        .filter(
+            (activity, index, list) =>
+                list.findIndex((other) => other.appName === activity.appName) === index
+        )
+        .slice(0, 3);
+}
+
+function onCalendarContextMenu(e: MouseEvent) {
+    // The activity box handler runs first; anything else clears its apps
+    if (!(e.target as HTMLElement).closest('.activity-run')) {
+        contextMenuActivities.value = [];
+    }
+    if (!(e.target as HTMLElement).closest('.fc-suggestion')) {
+        contextMenuSuggestion.value = null;
+    }
+    handleCalendarContextMenu(e);
+}
+
+// Whether the current press landed while a menu or popover was open. That press only
+// closes it, so the click that follows mustn't act on a suggestion. Set in the
+// capture phase, before the layer reacts to the press and closes, and cleared once
+// the click (or keypress) has been handled, so it never outlives that one press.
+let pressClosedLayer = false;
+useEventListener(
+    document,
+    'pointerdown',
+    () => {
+        pressClosedLayer = contextMenuOpen.value || hasOpenLayer();
+    },
+    { capture: true }
+);
+for (const type of ['click', 'keydown'] as const) {
+    useEventListener(
+        document,
+        type,
+        () => {
+            setTimeout(() => (pressClosedLayer = false));
+        },
+        { capture: true }
+    );
+}
+
+function acceptSuggestion(suggestion: CalendarSuggestion) {
+    if (pressClosedLayer) return;
+    emit('accept-suggestion', suggestion);
+}
+
+function dismissSuggestion(suggestion: CalendarSuggestion) {
+    if (pressClosedLayer) return;
+    emit('dismiss-suggestion', suggestion);
+}
+
+function openSuggestion(suggestion: CalendarSuggestion) {
+    if (pressClosedLayer) return;
+    openSuggestionModal(suggestion);
+}
+
+// The activity a suggestion is based on, shown in its card and when hovering it.
+// Summarized once per change of the suggestions or activity, not on every render.
+const parsedActivityPeriods = computed(() => parseActivityPeriods(props.activityPeriods ?? []));
+
+const suggestionActivity = computed(() => {
+    const byId = new Map<string, { summary: ActivitySummary; activeLabel: string }>();
+    for (const suggestion of props.suggestions ?? []) {
+        const summary = summarizeActivity(
+            parsedActivityPeriods.value,
+            Date.parse(suggestion.start),
+            Date.parse(suggestion.end)
+        );
+        byId.set(suggestion.id, {
+            summary,
+            activeLabel: formatHumanReadableDuration(
+                Math.round(summary.activeSeconds),
+                organization?.value?.interval_format,
+                organization?.value?.number_format
+            ),
+        });
+    }
+    return byId;
+});
+
+const NO_SUGGESTION_ACTIVITY = {
+    summary: { activeSeconds: 0, activities: [] },
+    activeLabel: '',
+};
+
+function getSuggestionActivity(suggestion: CalendarSuggestion) {
+    return suggestionActivity.value.get(suggestion.id) ?? NO_SUGGESTION_ACTIVITY;
+}
+
+// Opens the create modal prefilled with the suggestion
+function openSuggestionModal(suggestion: CalendarSuggestion) {
+    newEventStart.value = getLocalizedDayJs(suggestion.start);
+    newEventEnd.value = getLocalizedDayJs(suggestion.end);
+    newEventDefaults.value = {
+        description: suggestion.description,
+        project_id: suggestion.projectId ?? null,
+        task_id: suggestion.taskId ?? null,
+        billable: suggestion.billable,
+    };
+    showCreateTimeEntryModal.value = true;
+}
+
+// Shared empty lists so days without entries keep a stable prop
+const NO_DAY_EVENTS: never[] = [];
+const NO_ACTIVITY_RUNS: ActivityRun[] = [];
+
+// Activity grouped into runs per day, shared by the day columns and selection
+const activityRunsByDay = computed<Record<string, ActivityRun[]>>(() => {
+    const byDay: Record<string, ActivityRun[]> = {};
+    const isDayView = activeView.value === 'timeGridDay';
+    for (const day of viewDays.value) {
+        const dayStr = day.format('YYYY-MM-DD');
+        byDay[dayStr] = buildActivityRuns({
+            boxes: activityBoxesForDay(dayStr),
+            dayEvents: eventsByDay.value[dayStr] || NO_DAY_EVENTS,
+            suggestionBoxes: suggestionBoxesForDay(dayStr),
+            getTopActivity,
+            isDayView,
+            groupSameApp: calendarSettings.value.groupActivity,
+        });
+    }
+    return byDay;
+});
+
+/**
+ * A selection that touches activity grows to cover those runs entirely, so a
+ * drag from inside a block includes all of it. Idle time doesn't count, and it
+ * never grows past the edge of a neighbouring time entry.
+ */
+function expandToActivity(start: Dayjs, end: Dayjs): { start: Dayjs; end: Dayjs } {
+    let startMs = start.valueOf();
+    let endMs = end.valueOf();
+    // Growing stops at neighbouring entries, so the new entry never overlaps them
+    let minStartMs = -Infinity;
+    let maxEndMs = Infinity;
+    for (const ev of calendarEvents.value) {
+        const entryStart = Date.parse(ev.timeEntry.start);
+        const entryEnd = ev.timeEntry.end ? Date.parse(ev.timeEntry.end) : Date.now();
+        if (entryEnd <= startMs) minStartMs = Math.max(minStartMs, entryEnd);
+        else if (entryStart >= endMs) maxEndMs = Math.min(maxEndMs, entryStart);
+    }
+    for (const [dayStr, runs] of Object.entries(activityRunsByDay.value)) {
+        const dayStartMs = getLocalizedDayJsFromMinutes(dayStr, 0).valueOf();
+        const dayEndMs = getLocalizedDayJsFromMinutes(dayStr, 24 * 60).valueOf();
+        if (dayEndMs <= start.valueOf() || dayStartMs >= end.valueOf()) continue;
+        for (const run of runs) {
+            if (run.kind === 'idle') continue;
+            const runStart = Math.max(Date.parse(run.summary.period.start), dayStartMs);
+            const runEnd = Math.min(Date.parse(run.summary.period.end), dayEndMs);
+            if (runStart >= end.valueOf() || runEnd <= start.valueOf()) continue;
+            startMs = Math.min(startMs, Math.max(runStart, minStartMs));
+            endMs = Math.max(endMs, Math.min(runEnd, maxEndMs));
+        }
+    }
+    if (startMs === start.valueOf() && endMs === end.valueOf()) return { start, end };
+    return {
+        start: getLocalizedDayJs(new Date(startMs).toISOString()),
+        end: getLocalizedDayJs(new Date(endMs).toISOString()),
+    };
+}
+
+// Pixel range of the selection per day column, used to highlight the activity under it.
+// Columns outside the selection get null, so they don't re-render while dragging.
+const selectionRangesByDay = computed<Record<string, { top: number; height: number }>>(() => {
+    const ranges: Record<string, { top: number; height: number }> = {};
+    if (!isSelecting.value && !showCreateTimeEntryModal.value) return ranges;
+    // A clicked activity run highlights itself instead of drawing a selection
+    if (clickedRange.value) {
+        ranges[clickedRange.value.dayStr] = {
+            top: clickedRange.value.top,
+            height: clickedRange.value.height,
+        };
+        return ranges;
+    }
+    if (selectionDay.value) {
+        ranges[selectionDay.value] = { top: selectionTop.value, height: selectionHeight.value };
+    }
+    if (selectionEndDay.value) {
+        ranges[selectionEndDay.value] = {
+            top: selectionEndTop.value,
+            height: selectionEndHeight.value,
+        };
+    }
+    for (const dayStr of selectionIntermediateDays.value) {
+        ranges[dayStr] = { top: 0, height: totalGridHeight.value };
+    }
+    return ranges;
+});
+
 watch(showCreateTimeEntryModal, (value) => {
     if (!value) {
         newEventStart.value = null;
         newEventEnd.value = null;
+        newEventDefaults.value = null;
         clearSelection();
         emit('refresh');
     }
@@ -325,10 +577,35 @@ watch(showEditTimeEntryModal, (value) => {
  * calendar grid's own handler. That means when this guard runs,
  * `contextMenuOpen` (and modal refs) still reflect the *open* state.
  */
-function guardedSlotPointerDown(e: PointerEvent) {
+// An open popover, menu or select (any dismissable layer but a tooltip): a
+// press on the grid only closes it, it doesn't start a selection
+function hasOpenLayer(): boolean {
+    return !!document.querySelector('[data-dismissable-layer]:not(:has([role="tooltip"]))');
+}
+
+function guardedSlotPointerDown(e: PointerEvent, clickRange?: ClickSelection) {
+    // Suggestions handle their own clicks. Their presses still reach the document,
+    // so an open menu or popover sees them and closes.
+    if ((e.target as HTMLElement).closest('.fc-suggestion')) return;
     if (contextMenuOpen.value) return;
     if (showCreateTimeEntryModal.value || showEditTimeEntryModal.value) return;
-    onSlotPointerDown(e);
+    if (hasOpenLayer()) return;
+    onSlotPointerDown(e, clickRange);
+}
+
+// Clicking activity selects its whole run, clipped to that day
+function onActivityPointerDown(e: PointerEvent, range: ActivityRunRange) {
+    const dayStart = getLocalizedDayJsFromMinutes(range.dateStr, 0);
+    const dayEnd = dayStart.add(1, 'day');
+    const start = getLocalizedDayJs(range.start);
+    const end = getLocalizedDayJs(range.end);
+    guardedSlotPointerDown(e, {
+        dayStr: range.dateStr,
+        start: start.isBefore(dayStart) ? dayStart : start,
+        end: end.isAfter(dayEnd) ? dayEnd : end,
+        top: range.top,
+        height: range.height,
+    });
 }
 
 const scrollToCurrentTime = () => {
@@ -461,14 +738,35 @@ function getEventDurationSeconds(dayEvent: DayEvent, dayStr: string): number {
 
     return ev.durationMinutes * 60;
 }
+
+// Start/end shown in the box when the "start - end" display is on; follows a live resize
+function getEventTimeRange(
+    dayEvent: DayEvent,
+    dayStr: string
+): { start: string; end: string | null } {
+    const ev = dayEvent.event;
+    if (
+        resizeEventId.value === ev.id &&
+        dayStr === getResizeOriginalDayStr() &&
+        resizeLiveTimes.value
+    ) {
+        return {
+            start: resizeLiveTimes.value.start.utc().format(),
+            end: ev.isRunning ? null : resizeLiveTimes.value.end.utc().format(),
+        };
+    }
+    return { start: ev.timeEntry.start, end: ev.timeEntry.end };
+}
 </script>
 
 <template>
     <div class="w-full relative h-full flex-1 flex flex-col overflow-hidden min-h-0">
         <div v-if="loading" class="flex items-center justify-center h-full">
-            <div class="flex flex-col items-center space-y-4">
-                <LoadingSpinner class="h-8 w-8" />
-                <p class="text-muted-foreground">Loading calendar data...</p>
+            <div class="flex flex-col items-center">
+                <LoadingSpinner class="ml-0 mr-0" />
+                <span class="py-3 font-medium text-sm text-muted-foreground text-center"
+                    >Loading calendar</span
+                >
             </div>
         </div>
 
@@ -487,7 +785,8 @@ function getEventDurationSeconds(dayEvent: DayEvent, dayStr: string): number {
             :tasks="tasks"
             :clients="clients"
             :start="newEventStart ? newEventStart.toISOString() : undefined"
-            :end="newEventEnd ? newEventEnd.toISOString() : undefined" />
+            :end="newEventEnd ? newEventEnd.toISOString() : undefined"
+            :defaults="newEventDefaults" />
 
         <BreakCreateModal
             v-model:show="showCreateBreakModal"
@@ -515,6 +814,7 @@ function getEventDurationSeconds(dayEvent: DayEvent, dayStr: string): number {
         <template v-if="!loading">
             <CalendarToolbar
                 :range-label="rangeLabel"
+                :month-label="monthLabel"
                 :active-view="activeView"
                 :settings="calendarSettings"
                 @prev="handlePrev"
@@ -527,14 +827,14 @@ function getEventDurationSeconds(dayEvent: DayEvent, dayStr: string): number {
                 <ContextMenuTrigger
                     as="div"
                     class="flex-1 min-h-0"
-                    @contextmenu="handleCalendarContextMenu">
+                    @contextmenu="onCalendarContextMenu">
                     <div
                         ref="rootRef"
-                        class="fc h-full flex flex-col bg-default-background text-foreground font-inherit border border-border border-l-transparent overflow-hidden">
+                        class="fc h-full flex flex-col bg-default-background text-foreground font-inherit border border-border border-l-transparent border-t-transparent overflow-hidden">
                         <div
                             class="fc-header-scroll flex border-b border-border shrink-0 sticky top-0 z-10 bg-default-background">
                             <div
-                                class="shrink-0 bg-default-background border-r border-border"
+                                class="shrink-0 bg-default-background"
                                 :style="{
                                     width: TIME_AXIS_WIDTH + 'px',
                                     minWidth: TIME_AXIS_WIDTH + 'px',
@@ -547,7 +847,7 @@ function getEventDurationSeconds(dayEvent: DayEvent, dayStr: string): number {
                                 <div
                                     v-for="day in viewDays"
                                     :key="day.format('YYYY-MM-DD')"
-                                    class="fc-col-header-cell border-r border-border px-2 py-3 bg-default-background text-center"
+                                    class="fc-col-header-cell px-2 py-3 bg-default-background text-center"
                                     :class="{
                                         'bg-secondary': isToday(day),
                                         'fc-day-today': isToday(day),
@@ -640,11 +940,14 @@ function getEventDurationSeconds(dayEvent: DayEvent, dayStr: string): number {
                                                 dayHasActivityStatus(day.format('YYYY-MM-DD'))
                                             "
                                             :day-events="
-                                                eventsByDay[day.format('YYYY-MM-DD')] || []
+                                                eventsByDay[day.format('YYYY-MM-DD')] ||
+                                                NO_DAY_EVENTS
                                             "
                                             :get-event-style="getEventStyle"
                                             :get-event-opacity-class="getEventOpacityClass"
                                             :get-event-duration-seconds="getEventDurationSeconds"
+                                            :get-event-time-range="getEventTimeRange"
+                                            :event-time-display="calendarSettings.eventTimeDisplay"
                                             :is-dragging="isDragging"
                                             :drag-event-id="dragEventId"
                                             :drag-preview="
@@ -662,14 +965,19 @@ function getEventDurationSeconds(dayEvent: DayEvent, dayStr: string): number {
                                                 isToday(day) && nowIndicatorTop >= 0
                                             "
                                             :now-indicator-top="nowIndicatorTop"
-                                            :activity-boxes="
-                                                activityBoxesForDay(day.format('YYYY-MM-DD'))
+                                            :suggestion-boxes="
+                                                suggestionBoxesForDay(day.format('YYYY-MM-DD'))
+                                            "
+                                            :get-suggestion-box-label="getSuggestionBoxLabel"
+                                            :get-suggestion-activity="getSuggestionActivity"
+                                            :activity-runs="
+                                                activityRunsByDay[day.format('YYYY-MM-DD')] ??
+                                                NO_ACTIVITY_RUNS
                                             "
                                             :get-activity-box-label="getActivityBoxLabel"
                                             :get-activity-box-activities="getActivityBoxActivities"
                                             :get-activity-percentage="getActivityPercentage"
                                             :get-activity-text="getActivityText"
-                                            :get-top-activity="getTopActivity"
                                             :is-day-view="activeView === 'timeGridDay'"
                                             :show-selection="
                                                 isSelecting || showCreateTimeEntryModal
@@ -685,11 +993,38 @@ function getEventDurationSeconds(dayEvent: DayEvent, dayStr: string): number {
                                             :is-selection-end="
                                                 selectionEndDay === day.format('YYYY-MM-DD')
                                             "
-                                            :selection-top="selectionTop"
-                                            :selection-height="selectionHeight"
-                                            :selection-end-top="selectionEndTop"
-                                            :selection-end-height="selectionEndHeight"
-                                            @activity-pointerdown="guardedSlotPointerDown"
+                                            :selection-top="
+                                                selectionDay === day.format('YYYY-MM-DD')
+                                                    ? selectionTop
+                                                    : 0
+                                            "
+                                            :selection-height="
+                                                selectionDay === day.format('YYYY-MM-DD')
+                                                    ? selectionHeight
+                                                    : 0
+                                            "
+                                            :selection-end-top="
+                                                selectionEndDay === day.format('YYYY-MM-DD')
+                                                    ? selectionEndTop
+                                                    : 0
+                                            "
+                                            :selection-end-height="
+                                                selectionEndDay === day.format('YYYY-MM-DD')
+                                                    ? selectionEndHeight
+                                                    : 0
+                                            "
+                                            :selection-range="
+                                                selectionRangesByDay[day.format('YYYY-MM-DD')] ??
+                                                null
+                                            "
+                                            @activity-pointerdown="onActivityPointerDown"
+                                            @accept-suggestion="acceptSuggestion"
+                                            @dismiss-suggestion="dismissSuggestion"
+                                            @open-suggestion="openSuggestion"
+                                            @suggestion-contextmenu="
+                                                (suggestion) => (contextMenuSuggestion = suggestion)
+                                            "
+                                            @activity-contextmenu="onActivityContextMenu"
                                             @event-pointerdown="
                                                 (e, dayEvent) =>
                                                     onEventPointerDown(e, dayEvent.event, dayEvent)
@@ -701,13 +1036,13 @@ function getEventDurationSeconds(dayEvent: DayEvent, dayStr: string): number {
                                                 }
                                             "
                                             @resizer-pointerdown="
-                                                (e, dayEvent, edge) =>
+                                                (e, dayEvent, edge, dayStr) =>
                                                     onResizerPointerDown(
                                                         e,
                                                         dayEvent.event,
                                                         dayEvent,
                                                         edge,
-                                                        day.format('YYYY-MM-DD')
+                                                        dayStr
                                                     )
                                             " />
                                     </div>
@@ -718,7 +1053,31 @@ function getEventDurationSeconds(dayEvent: DayEvent, dayStr: string): number {
                 </ContextMenuTrigger>
 
                 <ContextMenuContent class="min-w-[160px]">
-                    <template v-if="contextMenuTimeEntry && contextMenuTimeEntry.end !== null">
+                    <template v-if="contextMenuSuggestion">
+                        <ContextMenuItem
+                            class="space-x-3"
+                            data-testid="calendar_suggestion_menu_accept"
+                            @select="emit('accept-suggestion', contextMenuSuggestion)">
+                            <CheckIcon class="w-4 h-4 text-icon-default" />
+                            <span>Add Time Entry</span>
+                        </ContextMenuItem>
+                        <ContextMenuItem
+                            class="space-x-3"
+                            data-testid="calendar_suggestion_menu_edit"
+                            @select="openSuggestionModal(contextMenuSuggestion)">
+                            <PencilIcon class="w-4 h-4 text-icon-default" />
+                            <span>Edit and Add</span>
+                        </ContextMenuItem>
+                        <ContextMenuSeparator />
+                        <ContextMenuItem
+                            class="space-x-3"
+                            data-testid="calendar_suggestion_menu_dismiss"
+                            @select="emit('dismiss-suggestion', contextMenuSuggestion)">
+                            <XMarkIcon class="w-4 h-4 text-icon-default" />
+                            <span>Dismiss</span>
+                        </ContextMenuItem>
+                    </template>
+                    <template v-else-if="contextMenuTimeEntry && contextMenuTimeEntry.end !== null">
                         <ContextMenuItem class="space-x-3" @select="handleContextEdit()">
                             <PencilIcon class="w-4 h-4 text-icon-default" />
                             <span>Edit</span>
@@ -772,9 +1131,29 @@ function getEventDurationSeconds(dayEvent: DayEvent, dayStr: string): number {
                             <Coffee class="w-4 h-4 text-icon-default" />
                             <span>Add Break</span>
                         </ContextMenuItem>
+                        <template v-if="enableActivityRules && contextMenuActivities.length">
+                            <ContextMenuSeparator />
+                            <ContextMenuItem
+                                v-for="activity in contextMenuActivities"
+                                :key="activity.appName"
+                                class="space-x-3"
+                                data-testid="calendar_create_activity_rule"
+                                @select="emit('create-activity-rule', activity)">
+                                <SparklesIcon class="w-4 h-4 text-icon-default" />
+                                <span class="truncate max-w-[220px]"
+                                    >Create rule for {{ activity.appName }}</span
+                                >
+                            </ContextMenuItem>
+                        </template>
                     </template>
                 </ContextMenuContent>
             </ContextMenu>
+
+            <SelectionRangeTooltip
+                v-if="isSelecting && liveSelectionRange"
+                :start="liveSelectionRange.start"
+                :end="liveSelectionRange.end"
+                :activity-periods="activityPeriods ?? []" />
         </template>
     </div>
 </template>

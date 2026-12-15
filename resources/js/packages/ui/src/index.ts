@@ -19,6 +19,7 @@ export type {
 export type { FieldVariants } from './field/index';
 export type { CalendarSettings } from './FullCalendar/calendarSettings';
 export type { ActivityPeriod } from './FullCalendar/activityTypes';
+export type { CalendarSuggestion } from './FullCalendar/suggestionTypes';
 export { cn } from './utils/cn';
 export { useCssVariable } from './utils/useCssVariable';
 export { billableRatesLockKey, useBillableRatesLock } from './utils/useBillableRatesLock';
@@ -43,6 +44,8 @@ import TimeEntryEditModal from './TimeEntry/TimeEntryEditModal.vue';
 import TimeEntryGroupedTable from './TimeEntry/TimeEntryGroupedTable.vue';
 import TimeEntryMassActionRow from './TimeEntry/TimeEntryMassActionRow.vue';
 import TimeTrackerControls from './TimeTracker/TimeTrackerControls.vue';
+import TimeTrackerProjectTaskDropdown from './TimeTracker/TimeTrackerProjectTaskDropdown.vue';
+import BillableIcon from './Icons/BillableIcon.vue';
 import TimeTrackerMoreOptionsDropdown from './TimeTracker/TimeTrackerMoreOptionsDropdown.vue';
 import TimeTrackerRunningInDifferentOrganizationOverlay from './TimeTracker/TimeTrackerRunningInDifferentOrganizationOverlay.vue';
 import TimeTrackerStartStop from './TimeTrackerStartStop.vue';
@@ -162,6 +165,7 @@ import {
     SelectValue,
 } from './select/index';
 import { Separator } from './separator/index';
+import { Switch } from './switch/index';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs/index';
 import TabBar from './TabBar/TabBar.vue';
 import TabBarItem from './TabBar/TabBarItem.vue';
@@ -291,6 +295,7 @@ export {
     SelectTrigger,
     SelectValue,
     Separator,
+    Switch,
     TabBar,
     TabBarItem,
     Tabs,
@@ -305,6 +310,8 @@ export {
     TimeEntryGroupedTable,
     TimeEntryMassActionRow,
     TimeTrackerControls,
+    TimeTrackerProjectTaskDropdown,
+    BillableIcon,
     TimeTrackerMoreOptionsDropdown,
     TimeTrackerRunningInDifferentOrganizationOverlay,
     TimeTrackerStartStop,

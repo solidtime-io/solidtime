@@ -41,12 +41,45 @@ const props = defineProps<{
     currency: string;
     organizationBillableRate: number | null;
     canCreateProject: boolean;
+    // Initial values, e.g. when opening a suggested entry
+    defaults?: {
+        description?: string;
+        project_id?: string | null;
+        task_id?: string | null;
+        billable?: boolean;
+    } | null;
 }>();
+
+// Whether the last open was prefilled, so its values don't leak into the next plain open
+let openedWithDefaults = false;
+
+function applyDefaults() {
+    const defaults = props.defaults;
+    if (!defaults) {
+        if (openedWithDefaults) {
+            timeEntry.value.description = '';
+            timeEntry.value.project_id = null;
+            timeEntry.value.task_id = null;
+            timeEntry.value.billable = false;
+        }
+        openedWithDefaults = false;
+        return;
+    }
+    openedWithDefaults = true;
+    timeEntry.value.description = defaults.description ?? '';
+    timeEntry.value.project_id = defaults.project_id ?? null;
+    timeEntry.value.task_id = defaults.task_id ?? null;
+    // After the project watcher, which would reset billable to the project's default
+    nextTick(() => {
+        if (defaults.billable !== undefined) timeEntry.value.billable = defaults.billable;
+    });
+}
 
 const description = ref<HTMLInputElement | null>(null);
 
 watch(show, (value) => {
     if (value) {
+        applyDefaults();
         nextTick(() => {
             description.value?.focus();
         });
@@ -55,8 +88,8 @@ watch(show, (value) => {
 
 const timeEntryDefaultValues = {
     description: '',
-    project_id: null,
-    task_id: null,
+    project_id: null as string | null,
+    task_id: null as string | null,
     tags: [],
     billable: false,
     type: 'work' as CreateTimeEntryBody['type'],

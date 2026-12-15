@@ -14,6 +14,19 @@ async function openSettingsPopover(page: Page) {
     await expect(page.getByText('Calendar Settings')).toBeVisible();
 }
 
+// Picks a view in the settings popover. Switching views reloads the calendar and remounts the
+// toolbar, which can close a popover that just opened, so the whole pick is retried.
+async function selectCalendarView(page: Page, view: 'Week' | 'Day') {
+    await expect(async () => {
+        if (!(await page.getByText('Calendar Settings').isVisible())) {
+            await page.getByRole('button', { name: 'Calendar settings' }).click();
+        }
+        await page.getByLabel('View').click({ timeout: 3000 });
+        await page.getByRole('option', { name: view, exact: true }).click({ timeout: 3000 });
+    }).toPass({ timeout: 15000 });
+    await page.keyboard.press('Escape');
+}
+
 async function clearCalendarSettings(page: Page) {
     await page.evaluate(() => localStorage.removeItem('solidtime:calendar-settings'));
 }
@@ -270,15 +283,15 @@ test.describe('Calendar Toolbar', () => {
         // Default should be week view — verify multiple day columns exist
         await expect(page.locator('.fc-col-header-cell')).not.toHaveCount(1);
 
-        // Switch to day view
-        await page.getByRole('tab', { name: 'day', exact: true }).click();
+        // Switch to day view in the settings popover
+        await selectCalendarView(page, 'Day');
         await expect(page.locator('.fc')).toBeVisible();
 
         // Day view should show exactly 1 day column
         await expect(page.locator('.fc-col-header-cell')).toHaveCount(1);
 
         // Switch back to week view
-        await page.getByRole('tab', { name: 'week', exact: true }).click();
+        await selectCalendarView(page, 'Week');
         await expect(page.locator('.fc')).toBeVisible();
 
         // Week view should show multiple day columns again

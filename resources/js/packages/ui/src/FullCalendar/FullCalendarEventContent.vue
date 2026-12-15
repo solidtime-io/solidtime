@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, type ComputedRef } from 'vue';
-import { formatHumanReadableDuration, getDayJsInstance } from '../utils/time';
+import { formatHumanReadableDuration, formatStartEnd, getDayJsInstance } from '../utils/time';
+import type { EventTimeDisplay } from './calendarSettings';
 import type { Organization } from '@/packages/api/src';
 import { Coffee } from '@lucide/vue';
 import { ExclamationTriangleIcon } from '@heroicons/vue/20/solid';
@@ -15,6 +16,7 @@ const props = defineProps<{
     end?: string | Date | null;
     isBreak?: boolean;
     isMisplacedBreak?: boolean;
+    timeDisplay?: EventTimeDisplay;
 }>();
 
 const effectiveDurationSeconds = computed(() => {
@@ -34,13 +36,26 @@ const organization = inject('organization') as ComputedRef<Organization | undefi
 const intervalFormat = computed(() => organization?.value?.interval_format);
 const numberFormat = computed(() => organization?.value?.number_format);
 
-const formattedDuration = computed(() =>
-    formatHumanReadableDuration(
+const timeFormat = computed(() => organization?.value?.time_format);
+
+const formattedTime = computed(() => {
+    if (props.timeDisplay === 'range' && props.start) {
+        const toUtc = (value: string | Date) =>
+            getDayJsInstance()(value as unknown as string | Date)
+                .utc()
+                .format();
+        return formatStartEnd(
+            toUtc(props.start),
+            props.end ? toUtc(props.end) : null,
+            timeFormat.value
+        );
+    }
+    return formatHumanReadableDuration(
         effectiveDurationSeconds.value,
         intervalFormat.value,
         numberFormat.value
-    )
-);
+    );
+});
 </script>
 
 <template>
@@ -64,7 +79,7 @@ const formattedDuration = computed(() =>
             {{ clientName }}
         </div>
         <div class="opacity-90" data-duration>
-            {{ formattedDuration }}
+            {{ formattedTime }}
         </div>
     </div>
 </template>
