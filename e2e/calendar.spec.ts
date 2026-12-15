@@ -2227,8 +2227,8 @@ test.describe('Activity Plugin Overlays', () => {
             }
         }, todayStr);
 
-        // Activity boxes should appear
-        const activityBoxes = page.locator('.activity-status-box');
+        // Activity runs should appear: the labelled active period and the idle one
+        const activityBoxes = page.locator('.activity-run');
         await expect(activityBoxes.first()).toBeVisible({ timeout: 10000 });
         const count = await activityBoxes.count();
         expect(count).toBeGreaterThanOrEqual(2);
@@ -2259,8 +2259,8 @@ test.describe('Activity Plugin Overlays', () => {
             }
         }, todayStr);
 
-        const activeBox = page.locator('.activity-status-box.active');
-        const idleBox = page.locator('.activity-status-box.idle');
+        const activeBox = page.locator('.activity-run:not(.activity-run-idle)');
+        const idleBox = page.locator('.activity-run.activity-run-idle');
         await expect(activeBox.first()).toBeVisible({ timeout: 10000 });
         await expect(idleBox.first()).toBeVisible({ timeout: 10000 });
     });
