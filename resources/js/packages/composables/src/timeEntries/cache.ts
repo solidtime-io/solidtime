@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/vue-query';
+import type { QueryClient, QueryKey } from '@tanstack/vue-query';
 import type { TimeEntry } from '@/packages/api/src';
 import { queryKeys } from '../queryKeys';
 
@@ -38,18 +38,22 @@ export function mapTimeEntryList(
 }
 
 /**
- * Optimistically updates every cached time entry list and returns a function
- * that restores the previous state.
+ * Optimistically updates cached time entry lists under `queryKey` and returns
+ * a function that restores only those lists to their previous state.
  */
 export async function updateTimeEntryLists(
     queryClient: QueryClient,
-    update: (entries: TimeEntry[], pageIndex: number) => TimeEntry[]
+    update: (entries: TimeEntry[], pageIndex: number, queryKey: QueryKey) => TimeEntry[],
+    queryKey: QueryKey = queryKeys.timeEntries
 ): Promise<() => void> {
-    await queryClient.cancelQueries({ queryKey: queryKeys.timeEntries });
-    const previous = queryClient.getQueriesData({ queryKey: queryKeys.timeEntries });
-    queryClient.setQueriesData({ queryKey: queryKeys.timeEntries }, (cached: unknown) =>
-        mapTimeEntryList(cached, update)
-    );
+    await queryClient.cancelQueries({ queryKey });
+    const previous = queryClient.getQueriesData({ queryKey });
+    for (const [key, cached] of previous) {
+        queryClient.setQueryData(
+            key,
+            mapTimeEntryList(cached, (entries, pageIndex) => update(entries, pageIndex, key))
+        );
+    }
     return () => {
         for (const [queryKey, data] of previous) {
             queryClient.setQueryData(queryKey, data);
