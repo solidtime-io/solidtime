@@ -1,4 +1,4 @@
-import { makeApi, Zodios, type ZodiosOptions } from '@zodios/core';
+import { makeApi, Zodios, type ZodiosInstance, type ZodiosOptions } from '@zodios/core';
 import { z } from 'zod';
 
 const ApiTokenResource = z
@@ -963,7 +963,7 @@ export const schemas = {
     PersonalMembershipResource,
 };
 
-const endpoints = makeApi([
+const endpoints1 = makeApi([
     {
         method: 'get',
         path: '/v1/countries',
@@ -1946,6 +1946,9 @@ the download endpoint to get the download URL once the export is completed.`,
             },
         ],
     },
+]);
+
+const endpoints2 = makeApi([
     {
         method: 'get',
         path: '/v1/organizations/:organization/imports',
@@ -3044,6 +3047,9 @@ the download endpoint to get the download URL once the export is completed.`,
             },
         ],
     },
+]);
+
+const endpoints3 = makeApi([
     {
         method: 'post',
         path: '/v1/organizations/:organization/members/:member/invite-placeholder',
@@ -4379,6 +4385,9 @@ the download endpoint to get the download URL once the export is completed.`,
             },
         ],
     },
+]);
+
+const endpoints4 = makeApi([
     {
         method: 'post',
         path: '/v1/organizations/:organization/tasks',
@@ -5838,8 +5847,21 @@ Please note that the access token is only shown in this response and cannot be r
     },
 ]);
 
-export const api = new Zodios('/api', endpoints);
+// Split into chunks: one makeApi call for every endpoint has a type too large for
+// TypeScript to write into the package's declarations
+type Endpoints = [
+    ...typeof endpoints1,
+    ...typeof endpoints2,
+    ...typeof endpoints3,
+    ...typeof endpoints4,
+];
+const endpoints: Endpoints = [...endpoints1, ...endpoints2, ...endpoints3, ...endpoints4];
 
-export function createApiClient(baseUrl: string, options?: ZodiosOptions) {
-    return new Zodios(baseUrl, endpoints, options);
+export const api: ZodiosInstance<Endpoints> = new Zodios<Endpoints>('/api', endpoints);
+
+export function createApiClient(
+    baseUrl: string,
+    options?: ZodiosOptions
+): ZodiosInstance<Endpoints> {
+    return new Zodios<Endpoints>(baseUrl, endpoints, options);
 }
