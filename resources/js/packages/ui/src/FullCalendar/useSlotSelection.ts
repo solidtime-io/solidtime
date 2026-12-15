@@ -167,8 +167,11 @@ export function useSlotSelection(params: {
             if (gridY >= selectionStartGridY) {
                 const snappedEnd = edgePx ?? Math.ceil(gridY / snapPx) * snapPx;
                 selectionTop.value = selectionStartGridY;
+                // Exact entry edges can bound a gap shorter than the snap interval.
+                const hasShortSnappedRange =
+                    (anchorEdge.value || cursorEdge.value) && snappedEnd > selectionStartGridY;
                 selectionHeight.value = Math.max(
-                    snapPx,
+                    hasShortSnappedRange ? 0 : snapPx,
                     Math.min(snappedEnd - selectionStartGridY, maxPx - selectionStartGridY)
                 );
             } else {

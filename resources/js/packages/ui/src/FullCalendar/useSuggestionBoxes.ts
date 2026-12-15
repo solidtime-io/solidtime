@@ -25,13 +25,13 @@ export function useSuggestionBoxes(params: {
         for (const day of params.viewDays.value) {
             const dateStr = day.format('YYYY-MM-DD');
             const dayStart = day.startOf('day');
-            const dayEnd = day.endOf('day');
+            const dayEnd = day.add(1, 'day').startOf('day');
 
             for (const suggestion of suggestions) {
                 const suggestionStart = getLocalizedDayJs(suggestion.start);
                 const suggestionEnd = getLocalizedDayJs(suggestion.end);
 
-                if (suggestionEnd.isBefore(dayStart) || suggestionStart.isAfter(dayEnd)) continue;
+                if (!suggestionEnd.isAfter(dayStart) || !suggestionStart.isBefore(dayEnd)) continue;
 
                 const actualStart = suggestionStart.isAfter(dayStart) ? suggestionStart : dayStart;
                 const actualEnd = suggestionEnd.isBefore(dayEnd) ? suggestionEnd : dayEnd;
@@ -40,7 +40,11 @@ export function useSuggestionBoxes(params: {
                     actualStart.hour() * 60 + actualStart.minute(),
                     startMin
                 );
-                const clampedEnd = Math.min(actualEnd.hour() * 60 + actualEnd.minute(), endMin);
+                // The exclusive day boundary is minute 1440, not midnight's wall-clock 0.
+                const clampedEnd = Math.min(
+                    actualEnd.isSame(dayEnd) ? 24 * 60 : actualEnd.hour() * 60 + actualEnd.minute(),
+                    endMin
+                );
 
                 if (clampedEnd <= clampedStart) continue;
 
