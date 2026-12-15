@@ -212,16 +212,19 @@ describe('useTimeEntryCreateMutation', () => {
 });
 
 describe('useTimeEntryStopMutation', () => {
-    it('only inserts into the stopped organization’s unfiltered list', async () => {
+    it('only inserts into the stopped organization’s time entry list', async () => {
         const apiClient = createFakeApiClient();
         const request = deferred<{ data: ReturnType<typeof timeEntry> }>();
         apiClient.updateTimeEntry.mockReturnValue(request.promise);
         const setup = withSetup(() => useTimeEntryStopMutation(), { apiClient });
         unmount = setup.unmount;
-        const listKey = [...queryKeys.timeEntries, 'org-1'];
-        const otherOrganizationKey = [...queryKeys.timeEntries, 'org-2'];
+        // Apps may add filters after the shared list key, like the web app's member
+        const listKey = [...queryKeys.timeEntryList('org-1'), { memberId: 'member-1' }];
+        const otherOrganizationKey = queryKeys.timeEntryList('org-2');
+        const recentKey = [...queryKeys.timeEntries, 'org-1'];
         const calendarKey = [
-            ...listKey,
+            ...queryKeys.timeEntries,
+            'org-1',
             'calendar',
             {
                 start: '2026-06-01T00:00:00Z',
@@ -229,7 +232,8 @@ describe('useTimeEntryStopMutation', () => {
             },
         ];
         const runningCalendarKey = [
-            ...listKey,
+            ...queryKeys.timeEntries,
+            'org-1',
             'calendar',
             {
                 start: '2026-07-13T00:00:00Z',
@@ -243,6 +247,7 @@ describe('useTimeEntryStopMutation', () => {
         setup.queryClient.setQueryData(otherOrganizationKey, otherOrganization);
         setup.queryClient.setQueryData(calendarKey, { data: [] });
         setup.queryClient.setQueryData(runningCalendarKey, { data: [running] });
+        setup.queryClient.setQueryData(recentKey, { data: [] });
 
         const stopping = setup.result.mutateAsync(stopped);
         await flushPromises();
@@ -254,6 +259,7 @@ describe('useTimeEntryStopMutation', () => {
         expect(setup.queryClient.getQueryData(otherOrganizationKey)).toEqual(otherOrganization);
         expect(setup.queryClient.getQueryData(calendarKey)).toEqual({ data: [] });
         expect(setup.queryClient.getQueryData(runningCalendarKey)).toEqual({ data: [stopped] });
+        expect(setup.queryClient.getQueryData(recentKey)).toEqual({ data: [] });
         request.resolve({ data: stopped });
         await stopping;
     });
@@ -264,8 +270,8 @@ describe('useTimeEntryStopMutation', () => {
         apiClient.updateTimeEntry.mockReturnValue(request.promise);
         const setup = withSetup(() => useTimeEntryStopMutation(), { apiClient });
         unmount = setup.unmount;
-        const listKey = [...queryKeys.timeEntries, 'org-1'];
-        const otherKey = [...queryKeys.timeEntries, 'org-2'];
+        const listKey = queryKeys.timeEntryList('org-1');
+        const otherKey = queryKeys.timeEntryList('org-2');
         const original = { data: [timeEntry({ id: 'previous' })] };
         setup.queryClient.setQueryData(listKey, original);
         setup.queryClient.setQueryData(otherKey, { data: [] });

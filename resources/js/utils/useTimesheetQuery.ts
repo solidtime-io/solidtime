@@ -10,7 +10,7 @@ function createTimesheetQueryKey(
     end: string | null,
     organizationId: string | null
 ) {
-    return ['timeEntries', 'timesheet', { start, end, organization: organizationId }] as const;
+    return ['timeEntries', organizationId, 'timesheet', { start, end }] as const;
 }
 
 async function fetchTimesheetEntries(

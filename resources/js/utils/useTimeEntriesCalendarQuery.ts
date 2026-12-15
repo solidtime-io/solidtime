@@ -53,10 +53,11 @@ export function createCalendarQueryKey(
     organizationId: string | null
 ): readonly [
     'timeEntries',
+    string | null,
     'calendar',
-    { start: string | null; end: string | null; organization: string | null },
+    { start: string | null; end: string | null },
 ] {
-    return ['timeEntries', 'calendar', { start, end, organization: organizationId }] as const;
+    return ['timeEntries', organizationId, 'calendar', { start, end }] as const;
 }
 
 /**

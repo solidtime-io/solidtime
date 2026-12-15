@@ -110,7 +110,8 @@ export function useTimeEntryStopMutation() {
         },
         onMutate: async (timeEntry: TimeEntry) => {
             await queryClient.cancelQueries({ queryKey: queryKeys.currentTimeEntry });
-            const listKey = [...queryKeys.timeEntries, timeEntry.organization_id];
+            const organizationKey = [...queryKeys.timeEntries, timeEntry.organization_id];
+            const listKey = queryKeys.timeEntryList(timeEntry.organization_id);
             const restoreLists = await updateTimeEntryLists(
                 queryClient,
                 (entries, pageIndex, queryKey) => {
@@ -119,13 +120,12 @@ export function useTimeEntryStopMutation() {
                             entry.id === timeEntry.id ? timeEntry : entry
                         );
                     }
-                    // Only prepend to the unfiltered list. Calendar and other
-                    // filtered lists refetch on settle to establish membership.
-                    return queryKey.length === listKey.length && pageIndex === 0
-                        ? [timeEntry, ...entries]
-                        : entries;
+                    // Only prepend to the time page list. The calendar and other
+                    // ranged lists refetch on settle to establish membership.
+                    const isList = listKey.every((part, index) => queryKey[index] === part);
+                    return isList && pageIndex === 0 ? [timeEntry, ...entries] : entries;
                 },
-                listKey
+                organizationKey
             );
             // Only clear the running entry if the cache still holds the entry
             // being stopped, a follow-up create (e.g. a break) may have

@@ -1,4 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/vue-query';
+import { queryKeys } from '@/packages/composables/src/queryKeys';
 import { api } from '@/packages/api/src';
 import { getCurrentMembershipId, getCurrentOrganizationId } from '@/utils/useUser';
 import dayjs from 'dayjs';
@@ -9,10 +10,10 @@ export function useTimeEntriesInfiniteQuery() {
     const memberId = computed(() => getCurrentMembershipId());
 
     return useInfiniteQuery({
+        // The shared list key, so a stopped timer shows up here right away
         queryKey: computed(() => [
-            'timeEntries',
-            'infinite',
-            { organizationId: organizationId.value, memberId: memberId.value },
+            ...queryKeys.timeEntryList(organizationId.value),
+            { memberId: memberId.value },
         ]),
         queryFn: async ({ pageParam }) => {
             const orgId = organizationId.value;
