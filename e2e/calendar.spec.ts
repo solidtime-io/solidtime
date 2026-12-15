@@ -2502,9 +2502,12 @@ test.describe('Selection & Drag-to-Create Details', () => {
         await expect(page.getByText('Calendar Settings')).toBeVisible();
         await page.getByLabel('Snap Interval').click();
         await page.getByRole('option', { name: '30 min' }).click();
-        await page.keyboard.press('Escape');
-        // A press while the popover is still open only closes it, so wait until it's gone
-        await expect(page.getByText('Calendar Settings')).toBeHidden();
+        // A press while the popover is open only closes it, so close it before dragging.
+        // The first Escape can land on the closing select, so retry until it's gone
+        await expect(async () => {
+            await page.keyboard.press('Escape');
+            await expect(page.getByText('Calendar Settings')).toBeHidden({ timeout: 1000 });
+        }).toPass({ timeout: 10000 });
 
         await scrollCalendarToTime(page, '09:00:00');
 
