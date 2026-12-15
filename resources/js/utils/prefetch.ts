@@ -1,7 +1,6 @@
 import type { QueryClient } from '@tanstack/vue-query';
 import { api } from '@/packages/api/src';
 import { getCurrentOrganizationId, getCurrentMembershipId } from '@/utils/useUser';
-import { queryKeys } from '@/packages/composables/src/queryKeys';
 import { canViewClients, canViewMembers } from '@/utils/permissions';
 import {
     getInitialWeekRange,
@@ -227,7 +226,7 @@ function prefetchTimeEntries(queryClient: QueryClient) {
     if (!organizationId) return;
 
     queryClient.prefetchInfiniteQuery({
-        queryKey: [...queryKeys.timeEntryList(organizationId), { memberId }],
+        queryKey: ['timeEntries', 'infinite', { organizationId, memberId }],
         queryFn: async () => {
             const response = await api.getTimeEntries({
                 params: { organization: organizationId },
