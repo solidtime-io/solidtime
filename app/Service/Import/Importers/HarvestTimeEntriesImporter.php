@@ -136,10 +136,8 @@ class HarvestTimeEntriesImporter extends DefaultImporter
                 if (! is_numeric($hoursField)) {
                     throw new ImportException('Hours ("'.$record['Hours'].'") is invalid');
                 }
-                $hours = (float) $hoursField;
-                if ($hours < 0) {
-                    throw new ImportException('Hours ("'.$record['Hours'].'") is negative');
-                }
+                // Harvest exports can contain entries with negative hours (e.g. "-0,01"), these are imported as 0 hours
+                $hours = max(0.0, (float) $hoursField);
                 $timeEntry->start = $date->copy()->startOfDay()->utc();
                 $timeEntry->end = $date->copy()->startOfDay()->addHours($hours)->utc();
                 $timeEntry->billable_rate = $this->billableRateService->getBillableRateForTimeEntryWithGivenRelations(

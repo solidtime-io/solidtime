@@ -152,7 +152,7 @@ class HarvestTimeEntriesImporterTest extends ImporterTestAbstract
         $this->assertSame(1, TimeEntry::query()->count());
     }
 
-    public function test_import_fails_if_hours_are_negative(): void
+    public function test_import_treats_negative_hours_as_zero(): void
     {
         // Arrange
         $organization = Organization::factory()->create();
@@ -160,19 +160,17 @@ class HarvestTimeEntriesImporterTest extends ImporterTestAbstract
         $importer = new HarvestTimeEntriesImporter;
         $importer->init($organization);
         $data = "Date,Client,Project,Project Code,Task,Notes,Hours,Billable?,Invoiced?,Approved?,First Name,Last Name,Roles,Employee?,Billable Rate,Billable Amount,Cost Rate,Cost Amount,Currency,External Reference URL\n".
-            '2024-03-04,,Project without Client,,,"","-2,0",No,No,No,Peter,Tester,,Yes,"100,0","2.000,0","0,0","0,0",Euro - EUR,';
+            '2024-03-04,,Project without Client,,,"","-0,01",No,No,No,Peter,Tester,,Yes,"100,0","2.000,0","0,0","0,0",Euro - EUR,';
 
         // Act
-        try {
-            $importer->importData($data, $timezone);
-        } catch (ImportException $e) {
-            // Assert
-            $this->assertSame('Hours ("-2,0") is negative', $e->getMessage());
-            $this->assertSame(0, TimeEntry::query()->count());
+        $importer->importData($data, $timezone);
+        $report = $importer->getReport();
 
-            return;
-        }
-        $this->fail();
+        // Assert
+        $this->assertSame(1, $report->timeEntriesCreated);
+        $timeEntry = TimeEntry::query()->firstOrFail();
+        $this->assertSame('2024-03-03 23:00:00', $timeEntry->start->toDateTimeString());
+        $this->assertSame('2024-03-03 23:00:00', $timeEntry->end->toDateTimeString());
     }
 
     public function test_import_fails_if_generated_user_email_is_invalid(): void
