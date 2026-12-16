@@ -177,6 +177,74 @@ class OrganizationInvitationEndpointTest extends EndpointTestAbstract
         $response->assertRedirect(route('dashboard'));
         $response->assertSessionHas('bannerText', 'You are already a member of the '.$user->organization->name.' organization.');
         $response->assertSessionHas('bannerStyle', 'danger');
+        $this->assertDatabaseMissing(OrganizationInvitation::class, [
+            'id' => $invitation->getKey(),
+        ]);
+    }
+
+    public function test_invitation_opened_while_already_member_is_no_longer_available_after_removal(): void
+    {
+        // Arrange
+        $user = $this->createUserWithPermission();
+        $user2 = $this->createUserWithPermission();
+        $member = Member::factory()->forOrganization($user->organization)->forUser($user2->user)->role(Role::Employee)->create();
+        $invitation = OrganizationInvitation::factory()
+            ->forOrganization($user->organization)
+            ->create([
+                'role' => Role::Admin->value,
+                'email' => $user2->user->email,
+            ]);
+        $acceptUrl = URL::to(URL::temporarySignedRoute(
+            'organization-invitations.accept',
+            now()->addMinutes(60),
+            [$invitation->getKey()],
+            false
+        ));
+        $this->actingAs($user2->user);
+        $this->get($acceptUrl)->assertRedirect(route('dashboard'));
+        app(MemberService::class)->removeMember($member, $user->organization);
+
+        // Act
+        $response = $this->get($acceptUrl);
+
+        // Assert
+        $response->assertNotFound();
+        $this->assertDatabaseMissing(Member::class, [
+            'user_id' => $user2->user->getKey(),
+            'organization_id' => $user->organization->getKey(),
+        ]);
+    }
+
+    public function test_pending_invitation_is_no_longer_available_after_removal(): void
+    {
+        // Arrange
+        $user = $this->createUserWithPermission();
+        $user2 = $this->createUserWithPermission();
+        $member = Member::factory()->forOrganization($user->organization)->forUser($user2->user)->role(Role::Employee)->create();
+        $invitation = OrganizationInvitation::factory()
+            ->forOrganization($user->organization)
+            ->create([
+                'role' => Role::Admin->value,
+                'email' => $user2->user->email,
+            ]);
+        app(MemberService::class)->removeMember($member, $user->organization);
+        $this->actingAs($user2->user);
+
+        // Act
+        $acceptUrl = URL::to(URL::temporarySignedRoute(
+            'organization-invitations.accept',
+            now()->addMinutes(60),
+            [$invitation->getKey()],
+            false
+        ));
+        $response = $this->get($acceptUrl);
+
+        // Assert
+        $response->assertNotFound();
+        $this->assertDatabaseMissing(Member::class, [
+            'user_id' => $user2->user->getKey(),
+            'organization_id' => $user->organization->getKey(),
+        ]);
     }
 
     public function test_accepting_invitation_with_existing_account_migrates_data_of_placeholder_users_with_same_email_to_new_member(): void
