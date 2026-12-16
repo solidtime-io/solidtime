@@ -44,10 +44,25 @@ return [
             'url' => env('MAIL_URL'),
             'host' => env('MAIL_HOST', '127.0.0.1'),
             'port' => env('MAIL_PORT', 2525),
-            'encryption' => env('MAIL_ENCRYPTION', 'tls'),
             'username' => env('MAIL_USERNAME'),
             'password' => env('MAIL_PASSWORD'),
-            'timeout' => null,
+            'timeout' => (float) env('MAIL_TIMEOUT', 10),
+            'verify_peer' => (bool) env('MAIL_VERIFY_PEER', true),
+            'require_tls' => (bool) env('MAIL_REQUIRE_TLS', false),
+            'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
+        ],
+
+        'smtp_backup' => [
+            'transport' => 'smtp',
+            'scheme' => env('MAIL_BACKUP_SCHEME'),
+            'url' => env('MAIL_BACKUP_URL'),
+            'host' => env('MAIL_BACKUP_HOST', '127.0.0.1'),
+            'port' => env('MAIL_BACKUP_PORT', 2525),
+            'username' => env('MAIL_BACKUP_USERNAME'),
+            'password' => env('MAIL_BACKUP_PASSWORD'),
+            'timeout' => (float) env('MAIL_BACKUP_TIMEOUT', 10),
+            'verify_peer' => (bool) env('MAIL_BACKUP_VERIFY_PEER', true),
+            'require_tls' => (bool) env('MAIL_BACKUP_REQUIRE_TLS', false),
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
 
@@ -83,11 +98,11 @@ return [
 
         'failover' => [
             'transport' => 'failover',
-            'mailers' => [
-                'smtp',
-                'log',
-            ],
-            'retry_after' => 60,
+            'mailers' => array_values(array_filter(array_map(
+                'trim',
+                explode(',', (string) env('MAIL_FAILOVER_MAILERS', 'smtp,log'))
+            ))),
+            'retry_after' => (int) env('MAIL_FAILOVER_RETRY_AFTER', 60),
         ],
 
         'roundrobin' => [
