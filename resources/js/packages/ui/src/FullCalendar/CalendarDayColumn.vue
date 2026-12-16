@@ -79,13 +79,7 @@ function runRange(run: ActivityRun): ActivityRunRange {
     };
 }
 
-// Project first, then the given title (e.g. the rule's name), then the description
-function suggestionCardTitle(sbox: SuggestionBox): string {
-    const { projectName, title, description } = sbox.suggestion;
-    return projectName || title || description || 'Suggested time entry';
-}
-
-// Rows of activity that fit in a suggestion card under its title and description,
+// Rows of activity that fit in a suggestion card under its description and project,
 // leaving room for the add/dismiss buttons at the bottom of narrow cards
 const MAX_SUGGESTION_ACTIVITIES = 4;
 
@@ -233,26 +227,22 @@ const emit = defineEmits<{
                                 :aria-label="getSuggestionBoxLabel(sbox)"
                                 @keydown.enter.prevent="emit('open-suggestion', sbox.suggestion)"
                                 @keydown.space.prevent="emit('open-suggestion', sbox.suggestion)">
+                                <!-- Laid out like a time entry: description first, project below -->
                                 <div class="suggestion-title flex items-center gap-1 min-w-0">
+                                    <span class="truncate font-medium text-foreground">
+                                        {{ sbox.suggestion.description || 'No description' }}
+                                    </span>
+                                </div>
+                                <div
+                                    v-if="sbox.suggestion.projectName && sbox.height >= 32"
+                                    class="flex items-center gap-1 min-w-0 text-muted-foreground">
                                     <span
-                                        v-if="sbox.suggestion.projectName"
                                         class="w-1.5 h-1.5 rounded-full shrink-0"
                                         :style="{
                                             backgroundColor:
                                                 sbox.suggestion.projectColor || '#9ca3af',
                                         }"></span>
-                                    <span class="truncate font-medium text-foreground">
-                                        {{ suggestionCardTitle(sbox) }}
-                                    </span>
-                                </div>
-                                <div
-                                    v-if="
-                                        sbox.suggestion.description &&
-                                        sbox.suggestion.description !== suggestionCardTitle(sbox) &&
-                                        sbox.height >= 32
-                                    "
-                                    class="truncate text-muted-foreground">
-                                    {{ sbox.suggestion.description }}
+                                    <span class="truncate">{{ sbox.suggestion.projectName }}</span>
                                 </div>
                                 <!-- The apps behind it, small and muted, so it reads as detail. Rows wrap
                                      into a clipped second column, so only whole rows that fit show -->
