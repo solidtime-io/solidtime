@@ -47,8 +47,8 @@ class OrganizationInvitationController extends Controller
         $alreadyMember = $memberService->isEmailAlreadyMember($organization, $email);
         if (! $alreadyMember) {
             $memberService->addMember($invitee, $organization, $role);
-            $invitation->delete();
         }
+        $invitation->delete();
 
         // Logged out — banner on /login.
         if (! Auth::check()) {

@@ -17,6 +17,7 @@ use App\Exceptions\Api\OrganizationNeedsAtLeastOneOwner;
 use App\Models\Goal;
 use App\Models\Member;
 use App\Models\Organization;
+use App\Models\OrganizationInvitation;
 use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\TimeEntry;
@@ -117,6 +118,13 @@ class MemberService
             ->whereBelongsTo($organization, 'organization')
             ->where('member_id', '=', $member->getKey())
             ->delete();
+
+        if (! $isPlaceholder) {
+            OrganizationInvitation::query()
+                ->whereBelongsTo($organization, 'organization')
+                ->whereRaw('lower(email) = ?', [Str::lower($user->email)])
+                ->delete();
+        }
 
         $member->delete();
 
