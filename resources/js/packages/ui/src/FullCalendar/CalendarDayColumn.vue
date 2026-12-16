@@ -79,6 +79,12 @@ function runRange(run: ActivityRun): ActivityRunRange {
     };
 }
 
+// Project first, then the given title (e.g. the rule's name), then the description
+function suggestionCardTitle(sbox: SuggestionBox): string {
+    const { projectName, title, description } = sbox.suggestion;
+    return projectName || title || description || 'Suggested time entry';
+}
+
 // Rows of activity that fit in a suggestion card under its title and description,
 // leaving room for the add/dismiss buttons at the bottom of narrow cards
 const MAX_SUGGESTION_ACTIVITIES = 4;
@@ -236,11 +242,15 @@ const emit = defineEmits<{
                                                 sbox.suggestion.projectColor || '#9ca3af',
                                         }"></span>
                                     <span class="truncate font-medium text-foreground">
-                                        {{ sbox.suggestion.projectName || 'Untracked activity' }}
+                                        {{ suggestionCardTitle(sbox) }}
                                     </span>
                                 </div>
                                 <div
-                                    v-if="sbox.suggestion.description && sbox.height >= 32"
+                                    v-if="
+                                        sbox.suggestion.description &&
+                                        sbox.suggestion.description !== suggestionCardTitle(sbox) &&
+                                        sbox.height >= 32
+                                    "
                                     class="truncate text-muted-foreground">
                                     {{ sbox.suggestion.description }}
                                 </div>

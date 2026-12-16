@@ -7,6 +7,9 @@ import { getLocalizedDayJs } from '../utils/time';
 
 const NO_SUGGESTION_BOXES: SuggestionBox[] = [];
 
+// Short suggestions are drawn at least this tall, so they stay visible and clickable
+export const MIN_SUGGESTION_HEIGHT = 16;
+
 export function useSuggestionBoxes(params: {
     suggestions: () => CalendarSuggestion[] | undefined;
     viewDays: ComputedRef<Dayjs[]>;
@@ -48,12 +51,15 @@ export function useSuggestionBoxes(params: {
 
                 if (clampedEnd <= clampedStart) continue;
 
-                const top = params.minutesToPixels(clampedStart - startMin);
-                const height = params.minutesToPixels(clampedEnd - clampedStart);
+                const gridHeight = params.minutesToPixels(endMin - startMin);
+                const exactTop = params.minutesToPixels(clampedStart - startMin);
+                const exactHeight = params.minutesToPixels(clampedEnd - clampedStart);
+                if (exactHeight <= 0) continue;
 
-                if (height > 0) {
-                    boxes.push({ dateStr, top, height, suggestion });
-                }
+                // Grown downwards, or upwards at the bottom of the grid
+                const height = Math.min(Math.max(exactHeight, MIN_SUGGESTION_HEIGHT), gridHeight);
+                const top = Math.max(0, Math.min(exactTop, gridHeight - height));
+                boxes.push({ dateStr, top, height, suggestion });
             }
         }
 
@@ -76,7 +82,10 @@ export function useSuggestionBoxes(params: {
     function getSuggestionBoxLabel(box: SuggestionBox): string {
         const start = getLocalizedDayJs(box.suggestion.start).format('HH:mm');
         const end = getLocalizedDayJs(box.suggestion.end).format('HH:mm');
-        const title = [box.suggestion.projectName, box.suggestion.description]
+        const title = [
+            box.suggestion.projectName || box.suggestion.title,
+            box.suggestion.description,
+        ]
             .filter(Boolean)
             .join(' · ');
         return title

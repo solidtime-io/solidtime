@@ -26,6 +26,33 @@ export function overlaps(
     return top < box.top + box.height && top + height > box.top;
 }
 
+/** Share of the box's height covered by any of the given boxes, overlaps counted once */
+export function coveredShare(
+    box: { top: number; height: number },
+    covers: { top: number; height: number }[]
+): number {
+    if (box.height <= 0) return 0;
+    const parts = covers
+        .map((cover) => [
+            Math.max(box.top, cover.top),
+            Math.min(box.top + box.height, cover.top + cover.height),
+        ])
+        .filter(([start, end]) => end! > start!)
+        .sort((a, b) => a[0]! - b[0]!);
+    let covered = 0;
+    let reached = box.top;
+    for (const [start, end] of parts) {
+        if (end! <= reached) continue;
+        covered += end! - Math.max(start!, reached);
+        reached = end!;
+    }
+    return covered / box.height;
+}
+
+// Activity at most this much covered by entries and suggestions keeps its label,
+// so a short entry or suggestion doesn't leave the rest of the slot unexplained
+const MAX_COVERED_SHARE_FOR_LABEL = 0.5;
+
 /** Identifies an app + window label pair, to merge counts of the same activity */
 export function activityKey(activity: WindowActivityInPeriod): string {
     return `${activity.appName}\u0000${activity.label ?? ''}`;
@@ -55,8 +82,8 @@ function summarize(boxes: ActivityBox[], height: number): ActivityBox {
 }
 
 /**
- * Groups one day's activity boxes into runs. Activity not covered by an entry
- * or suggestion is labelled with its top app (always in day view); a
+ * Groups one day's activity boxes into runs. Activity not mostly covered by
+ * entries or suggestions is labelled with its top app (always in day view); a
  * suggestion already explains its time, so it counts as covered.
  */
 export function buildActivityRuns(params: {
@@ -76,8 +103,8 @@ export function buildActivityRuns(params: {
         const top = box.isIdle ? null : params.getTopActivity(box);
         const uncovered =
             !!top &&
-            !params.dayEvents.some((de) => overlaps(de.top, de.height, box)) &&
-            !params.suggestionBoxes.some((sbox) => overlaps(sbox.top, sbox.height, box));
+            coveredShare(box, [...params.dayEvents, ...params.suggestionBoxes]) <=
+                MAX_COVERED_SHARE_FOR_LABEL;
         const labelled = !!top && box.height >= 16 && (params.isDayView || uncovered);
         // Grouped by top app everywhere, also under entries and suggestions
         // where there is no label, so the line still shows app changes

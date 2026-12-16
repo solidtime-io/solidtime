@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildActivityRuns } from './activityRuns';
-import type { ActivityBox, DayEvent } from './calendarTypes';
+import { buildActivityRuns, coveredShare } from './activityRuns';
+import type { ActivityBox, DayEvent, SuggestionBox } from './calendarTypes';
 
 function box(slot: number, app: string | null, isIdle = false): ActivityBox {
     const start = new Date(Date.UTC(2026, 11, 10, 8, slot * 15)).toISOString();
@@ -21,11 +21,15 @@ function box(slot: number, app: string | null, isIdle = false): ActivityBox {
 
 const getTopActivity = (b: ActivityBox) => b.period.windowActivities?.[0] ?? null;
 
-function runs(boxes: ActivityBox[], dayEvents: DayEvent[] = []) {
+function runs(
+    boxes: ActivityBox[],
+    dayEvents: DayEvent[] = [],
+    suggestionBoxes: SuggestionBox[] = []
+) {
     return buildActivityRuns({
         boxes,
         dayEvents,
-        suggestionBoxes: [],
+        suggestionBoxes,
         getTopActivity,
         isDayView: false,
     });
@@ -88,5 +92,34 @@ describe('buildActivityRuns', () => {
     it('does not merge boxes with a gap between them', () => {
         const later = { ...box(2, 'Claude'), top: 60 };
         expect(runs([box(0, 'Claude'), later])).toHaveLength(2);
+    });
+
+    it('keeps the label when an entry or suggestion covers only a small part of the box', () => {
+        const entry = { top: 20, height: 5 } as DayEvent;
+        const suggestion = { top: 45, height: 5 } as SuggestionBox;
+        const result = runs([box(0, 'Claude'), box(1, 'Claude')], [entry], [suggestion]);
+        expect(result.map((r) => [r.kind, r.label?.appName])).toEqual([['labelled', 'Claude']]);
+    });
+
+    it('drops the label once entries and suggestions cover most of the box', () => {
+        const entry = { top: 0, height: 10 } as DayEvent;
+        const suggestion = { top: 8, height: 10 } as SuggestionBox;
+        const result = runs([box(0, 'Claude')], [entry], [suggestion]);
+        expect(result.map((r) => r.kind)).toEqual(['active']);
+    });
+});
+
+describe('coveredShare', () => {
+    it('counts overlapping covers once and clips them to the box', () => {
+        const target = { top: 100, height: 40 };
+        expect(coveredShare(target, [])).toBe(0);
+        expect(coveredShare(target, [{ top: 90, height: 20 }])).toBe(0.25);
+        expect(
+            coveredShare(target, [
+                { top: 100, height: 10 },
+                { top: 105, height: 10 },
+                { top: 130, height: 50 },
+            ])
+        ).toBe(0.625);
     });
 });

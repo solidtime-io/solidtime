@@ -25,8 +25,15 @@ function boxesForRange(start: string, end: string, startHour = 0, endHour = 24) 
 
 describe('useSuggestionBoxes day boundaries', () => {
     it('renders the last minute of a suggestion ending at midnight only on its starting day', () => {
+        // Grown to the minimum height upwards, as there is no room below
         expect(boxesForRange('2026-12-10T23:59:00Z', '2026-12-11T00:00:00Z')).toMatchObject([
-            { dateStr: '2026-12-10', top: 1439, height: 1 },
+            { dateStr: '2026-12-10', top: 1424, height: 16 },
+        ]);
+    });
+
+    it('draws short suggestions at the minimum height from their start', () => {
+        expect(boxesForRange('2026-12-10T15:27:00Z', '2026-12-10T15:29:00Z')).toMatchObject([
+            { dateStr: '2026-12-10', top: 927, height: 16 },
         ]);
     });
 
