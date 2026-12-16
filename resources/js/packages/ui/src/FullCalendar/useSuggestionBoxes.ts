@@ -82,10 +82,7 @@ export function useSuggestionBoxes(params: {
     function getSuggestionBoxLabel(box: SuggestionBox): string {
         const start = getLocalizedDayJs(box.suggestion.start).format('HH:mm');
         const end = getLocalizedDayJs(box.suggestion.end).format('HH:mm');
-        const title = [
-            box.suggestion.projectName || box.suggestion.title,
-            box.suggestion.description,
-        ]
+        const title = [box.suggestion.description, box.suggestion.projectName]
             .filter(Boolean)
             .join(' · ');
         return title
