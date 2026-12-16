@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import type {
     CreateClientBody,
     CreateProjectBody,
@@ -19,6 +19,10 @@ import TimeEntryAggregateRow from '@/packages/ui/src/TimeEntry/TimeEntryAggregat
 import TimeEntryRowHeading from '@/packages/ui/src/TimeEntry/TimeEntryRowHeading.vue';
 import TimeEntryRow from '@/packages/ui/src/TimeEntry/TimeEntryRow.vue';
 import type { TimeEntriesGroupedByType } from '@/types/time-entries';
+import TimeEntrySuggestionRow from '@/packages/ui/src/TimeEntry/TimeEntrySuggestionRow.vue';
+import TimeEntryCreateModal from '@/packages/ui/src/TimeEntry/TimeEntryCreateModal.vue';
+import type { CalendarSuggestion } from '@/packages/ui/src/FullCalendar/suggestionTypes';
+import { groupSuggestionsByDay, mergeDays } from '@/packages/ui/src/TimeEntry/suggestionsByDay';
 
 const selectedTimeEntries = defineModel<TimeEntry[]>('selected', {
     default: () => [],
@@ -45,11 +49,57 @@ const props = withDefaults(
         groupSimilarTimeEntries?: boolean;
         // Host-provided navigation to the calendar for a break's day (YYYY-MM-DD)
         fixInCalendar?: (date: string) => void;
+        // Suggested entries, shown at the top of their day (emits accept/dismiss-suggestion)
+        suggestions?: CalendarSuggestion[];
     }>(),
     {
         groupSimilarTimeEntries: true,
     }
 );
+
+const emit = defineEmits<{
+    (e: 'accept-suggestion', suggestion: CalendarSuggestion): void;
+    (e: 'dismiss-suggestion', suggestion: CalendarSuggestion): void;
+}>();
+
+const suggestionsByDay = computed(() => groupSuggestionsByDay(props.suggestions));
+
+const NO_ENTRIES: TimeEntriesGroupedByType[] = [];
+const NO_SUGGESTIONS: CalendarSuggestion[] = [];
+
+// Days with entries or suggestions, latest first, so days with only suggestions show too
+const dayGroups = computed(() =>
+    mergeDays(Object.keys(groupedTimeEntries.value), Object.keys(suggestionsByDay.value)).map(
+        (day) => ({
+            day,
+            value: groupedTimeEntries.value[day] ?? NO_ENTRIES,
+            daySuggestions: suggestionsByDay.value[day] ?? NO_SUGGESTIONS,
+        })
+    )
+);
+
+// Opening a suggestion edits it in the create modal before adding it, like in the calendar
+const showSuggestionModal = ref(false);
+const openedSuggestion = ref<CalendarSuggestion | null>(null);
+const suggestionDefaults = computed(() =>
+    openedSuggestion.value
+        ? {
+              description: openedSuggestion.value.description,
+              project_id: openedSuggestion.value.projectId ?? null,
+              task_id: openedSuggestion.value.taskId ?? null,
+              billable: openedSuggestion.value.billable,
+          }
+        : null
+);
+
+function openSuggestion(suggestion: CalendarSuggestion) {
+    openedSuggestion.value = suggestion;
+    showSuggestionModal.value = true;
+}
+
+async function createFromSuggestion(entry: Omit<CreateTimeEntryBody, 'member_id'>) {
+    await props.createTimeEntry(entry);
+}
 
 const breakPlacementHints = computed<Record<string, BreakPlacementHint | null>>(() => {
     const hints: Record<string, BreakPlacementHint | null> = {};
@@ -175,16 +225,24 @@ function unselectAllTimeEntries(value: TimeEntriesGroupedByType[]) {
 
 <template>
     <div class="@container">
-        <div v-for="(value, key) in groupedTimeEntries" :key="key">
+        <div v-for="{ day, value, daySuggestions } in dayGroups" :key="day">
             <TimeEntryRowHeading
-                :date="String(key)"
+                :date="day"
                 :duration="sumDuration(value)"
                 :break-duration="sumBreakDuration(value)"
                 :checked="
+                    value.length > 0 &&
                     value.every((timeEntry: TimeEntry) => selectedTimeEntries.includes(timeEntry))
                 "
                 @select-all="selectAllTimeEntries(value)"
                 @unselect-all="unselectAllTimeEntries(value)"></TimeEntryRowHeading>
+            <TimeEntrySuggestionRow
+                v-for="suggestion in daySuggestions"
+                :key="'suggestion-' + suggestion.id"
+                :suggestion="suggestion"
+                @accept="emit('accept-suggestion', $event)"
+                @dismiss="emit('dismiss-suggestion', $event)"
+                @open="openSuggestion"></TimeEntrySuggestionRow>
             <template v-for="entry in value" :key="entry.id">
                 <TimeEntryAggregateRow
                     v-if="'timeEntries' in entry && entry.timeEntries.length > 1"
@@ -257,6 +315,25 @@ function unselectAllTimeEntries(value: TimeEntriesGroupedByType[]) {
                     "></TimeEntryRow>
             </template>
         </div>
+        <!-- Always mounted: the modal applies start/end when they change -->
+        <TimeEntryCreateModal
+            v-if="suggestions"
+            v-model:show="showSuggestionModal"
+            :start="openedSuggestion?.start"
+            :end="openedSuggestion?.end"
+            :defaults="suggestionDefaults"
+            :create-time-entry="createFromSuggestion"
+            :create-project
+            :create-client
+            :create-tag
+            :can-create-project
+            :enable-estimated-time
+            :projects
+            :tasks
+            :tags
+            :clients
+            :currency
+            :organization-billable-rate="organizationBillableRate"></TimeEntryCreateModal>
     </div>
 </template>
 
