@@ -619,9 +619,14 @@ const emit = defineEmits<{
     --run-fill: rgba(14, 165, 233, 0.15);
 }
 
-/* Selected from outside the calendar: a solid, darker outline */
+/* Selected from outside the calendar: the dashed outline turns solid */
 .fc-suggestion.fc-suggestion-highlighted {
-    border: 1.5px solid var(--color-text-secondary);
+    border-style: solid;
+    border-color: color-mix(
+        in srgb,
+        var(--color-text-tertiary) 45%,
+        var(--theme-color-input-border)
+    );
 }
 /* Opaque, so grid lines and activity behind a suggestion don't show through */
 .fc-suggestion {
