@@ -101,6 +101,12 @@ describe('buildActivityRuns', () => {
         expect(result.map((r) => [r.kind, r.label?.appName])).toEqual([['labelled', 'Claude']]);
     });
 
+    it('drops the label when a suggestion would sit on top of it', () => {
+        const suggestion = { top: 4, height: 6 } as SuggestionBox;
+        const result = runs([box(0, 'Claude')], [], [suggestion]);
+        expect(result.map((r) => r.kind)).toEqual(['active']);
+    });
+
     it('drops the label once entries and suggestions cover most of the box', () => {
         const entry = { top: 0, height: 10 } as DayEvent;
         const suggestion = { top: 8, height: 10 } as SuggestionBox;

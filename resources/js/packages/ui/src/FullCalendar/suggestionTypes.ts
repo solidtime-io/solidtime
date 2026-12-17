@@ -12,4 +12,6 @@ export interface CalendarSuggestion {
     projectId?: string | null;
     taskId?: string | null;
     billable?: boolean;
+    /** Tag ids, set when tags are picked before adding. */
+    tags?: string[];
 }
