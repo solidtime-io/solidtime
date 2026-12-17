@@ -206,6 +206,10 @@ services:
                 export RC_HOST_local="http://$${S3_ACCESS_KEY_ID}:$${S3_SECRET_ACCESS_KEY}@rustfs:9000"
                 rc bucket create "local/$${S3_BUCKET}" --ignore-existing
                 rc bucket anonymous set public "local/$${S3_BUCKET}"
+                # Livewire/Filament uploads go from the browser straight to the bucket (presigned PUT),
+                # which is cross-origin, so the bucket needs a CORS rule.
+                printf '%s' '<CORSConfiguration><CORSRule><AllowedOrigin>*</AllowedOrigin><AllowedMethod>GET</AllowedMethod><AllowedMethod>PUT</AllowedMethod><AllowedMethod>POST</AllowedMethod><AllowedMethod>HEAD</AllowedMethod><AllowedHeader>*</AllowedHeader><ExposeHeader>ETag</ExposeHeader></CORSRule></CORSConfiguration>' \
+                    | rc bucket cors set "local/$${S3_BUCKET}" -
         restart: 'no'
 
     gotenberg:
