@@ -37,7 +37,8 @@ const initialDate = new URLSearchParams(window.location.search).get('date');
 // Test-injectable activity periods (for E2E testing).
 // These hooks are no-ops in production — they only take effect when test code
 // explicitly sets window globals, so they are safe to ship.
-const testActivityPeriods = ref<ActivityPeriod[]>([]);
+// Undefined until a test sets activity, so the calendar offers no activity settings
+const testActivityPeriods = ref<ActivityPeriod[] | undefined>(undefined);
 
 onMounted(() => {
     (window as unknown as Record<string, unknown>).__TEST_SET_ACTIVITY_PERIODS__ = (

@@ -8,6 +8,7 @@ defineProps<{
     monthLabel: string;
     activeView: string;
     settings: CalendarSettings;
+    showActivitySetting?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -37,6 +38,7 @@ const emit = defineEmits<{
             <CalendarSettingsPopover
                 :settings="settings"
                 :active-view="activeView"
+                :show-activity-setting="showActivitySetting"
                 @change-view="(v) => emit('change-view', v)"
                 @update:settings="(v) => emit('update:settings', v)" />
         </div>
