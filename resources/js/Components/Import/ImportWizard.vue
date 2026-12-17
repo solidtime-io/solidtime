@@ -12,6 +12,7 @@ import LoadingSpinner from '@/packages/ui/src/LoadingSpinner.vue';
 import DialogModal from '@/packages/ui/src/DialogModal.vue';
 import { formatDateTimeLocalized } from '@/packages/ui/src/utils/time';
 import { useOrganizationStore } from '@/utils/useOrganization';
+import { useWhitelabel } from '@/utils/whitelabel';
 import type { Import, ImportReport } from '@/packages/api/src';
 import ImportChecklist from './ImportChecklist.vue';
 import ImportWizardHeader from './ImportWizardHeader.vue';
@@ -39,7 +40,10 @@ const sourceId = defineModel<ImportSourceId | null>('source', { default: null })
 const screen = ref(PREPARE);
 const dragging = ref(false);
 
-const sources = computed(() => buildImportSources(props.state.importers.value));
+const whitelabel = useWhitelabel();
+const sources = computed(() =>
+    buildImportSources(props.state.importers.value, whitelabel.value.name)
+);
 const source = computed<ImportSource | null>(
     () => sources.value.find((item) => item.id === sourceId.value) ?? null
 );
@@ -661,12 +665,12 @@ function isActive(item: Import): boolean {
                         {{ currentStep.skipWarning }}
                     </template>
                     <template v-else>
-                        If you skip this step they will be missing in solidtime.
+                        If you skip this step they will be missing in {{ whitelabel.name }}.
                     </template>
                     <template v-if="isLastStep">You can come back to it later.</template>
                     <template v-else>
                         Import it before the next steps, a later import does not update what already
-                        exists in solidtime.
+                        exists in {{ whitelabel.name }}.
                     </template>
                 </p>
             </template>

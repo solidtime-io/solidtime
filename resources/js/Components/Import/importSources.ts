@@ -58,7 +58,7 @@ const CLOCKIFY_PREFERENCES_LINK = {
  * Files that contain the organization structure (clients, projects, ...) come before the time entries,
  * since they contain details (billable rates, estimates, ...) that the time entry exports do not contain.
  */
-const KNOWN_SOURCES: ImportSource[] = [
+const knownSources = (appName: string): ImportSource[] => [
     {
         id: 'toggl',
         name: 'Toggl Track',
@@ -66,7 +66,7 @@ const KNOWN_SOURCES: ImportSource[] = [
         prerequisites: [
             'Sign in to Toggl as an **Admin of the workspace**. Other members can only export their own time entries.',
             {
-                text: 'Set the **same timezone in Toggl as in solidtime**',
+                text: `Set the **same timezone in Toggl as in ${appName}**`,
                 link: {
                     href: 'https://track.toggl.com/account',
                     label: 'Open Toggl account settings',
@@ -123,7 +123,7 @@ const KNOWN_SOURCES: ImportSource[] = [
                 preview: ClockifyFormatPreview,
             },
             {
-                text: 'Set the **same timezone in Clockify as in solidtime**',
+                text: `Set the **same timezone in Clockify as in ${appName}**`,
                 link: CLOCKIFY_PREFERENCES_LINK,
                 preview: ClockifyTimezonePreview,
             },
@@ -135,8 +135,7 @@ const KNOWN_SOURCES: ImportSource[] = [
                 title: 'Projects',
                 format: 'CSV',
                 note: '',
-                skipWarning:
-                    'Billable rates, billable status and estimates of the projects are not in the time report and will be missing in solidtime.',
+                skipWarning: `Billable rates, billable status and estimates of the projects are not in the time report and will be missing in ${appName}.`,
                 instructions: [
                     {
                         text: 'Open Projects in the left navigation, click **Export** at the top right of the projects table, then **Customize...**',
@@ -173,7 +172,7 @@ const KNOWN_SOURCES: ImportSource[] = [
         blurb: 'Clients, projects, then all time entries',
         prerequisites: [
             'Sign in to Harvest as an **Administrator**',
-            'Set the **same timezone in Harvest as in solidtime**',
+            `Set the **same timezone in Harvest as in ${appName}**`,
         ],
         steps: [
             {
@@ -181,8 +180,7 @@ const KNOWN_SOURCES: ImportSource[] = [
                 title: 'Clients',
                 format: 'CSV',
                 note: '',
-                skipWarning:
-                    'Clients that have no projects or time entries will be missing in solidtime.',
+                skipWarning: `Clients that have no projects or time entries will be missing in ${appName}.`,
                 instructions: [
                     {
                         text: 'Open Clients in the left navigation, click **Import/Export** at the top right, then **Export clients**',
@@ -200,8 +198,7 @@ const KNOWN_SOURCES: ImportSource[] = [
                 title: 'Projects',
                 format: 'CSV',
                 note: '',
-                skipWarning:
-                    'Billable status and estimates of the projects are not in the time entries export and will be missing in solidtime.',
+                skipWarning: `Billable status and estimates of the projects are not in the time entries export and will be missing in ${appName}.`,
                 instructions: [
                     {
                         text: 'Open Projects in the left navigation and click **Export** at the top right',
@@ -272,8 +269,7 @@ const KNOWN_SOURCES: ImportSource[] = [
                 title: 'Projects',
                 format: 'CSV',
                 note: 'Columns: name, color, billable_rate (in cents), is_public, client, billable_default, estimated_time (in seconds), archived_at.',
-                skipWarning:
-                    'Colors, billable rates, visibility, estimates and the archived state of the projects will be missing in solidtime.',
+                skipWarning: `Colors, billable rates, visibility, estimates and the archived state of the projects will be missing in ${appName}.`,
                 instructions: [
                     {
                         text: 'Create a CSV with the columns above, one project per row. The docs describe every column and its format.',
@@ -307,15 +303,18 @@ const KNOWN_SOURCES: ImportSource[] = [
  * Builds the sources for the importers available on this instance. Steps of importers that are not available are
  * removed, importers that are not part of a known source (for example from extensions) are grouped in "Other".
  */
-export function buildImportSources(importers: ImportType[]): ImportSource[] {
+export function buildImportSources(importers: ImportType[], appName: string): ImportSource[] {
+    const known = knownSources(appName);
     const available = new Set(importers.map((importer) => importer.key));
-    const sources = KNOWN_SOURCES.map((source) => ({
-        ...source,
-        steps: source.steps.filter((step) => available.has(step.importer)),
-    })).filter((source) => source.steps.length > 0);
+    const sources = known
+        .map((source) => ({
+            ...source,
+            steps: source.steps.filter((step) => available.has(step.importer)),
+        }))
+        .filter((source) => source.steps.length > 0);
 
     const knownImporters = new Set(
-        KNOWN_SOURCES.flatMap((source) => source.steps.map((step) => step.importer))
+        known.flatMap((source) => source.steps.map((step) => step.importer))
     );
     const otherImporters = importers.filter((importer) => !knownImporters.has(importer.key));
     if (otherImporters.length > 0) {
