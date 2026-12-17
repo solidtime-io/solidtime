@@ -12,6 +12,7 @@ import {
     onUnmounted,
 } from 'vue';
 import { useEventListener, useLocalStorage } from '@vueuse/core';
+import { scrollMinutesBefore } from './scrollPosition';
 import { useCssVariable } from '../utils/useCssVariable';
 import { useBreaksEnabled } from '../utils/useBreaksEnabled';
 import {
@@ -654,24 +655,9 @@ watch(
 const scrollToCurrentTime = () => {
     nextTick(() => {
         if (!scrollerRef.value) return;
-        if (props.initialScrollTime) {
-            const time = getLocalizedDayJs(props.initialScrollTime).subtract(1, 'hour');
-            const minutes =
-                time.hour() * 60 + time.minute() - calendarSettings.value.startHour * 60;
-            scrollerRef.value.scrollTop = minutesToPixels(Math.max(0, minutes));
-            return;
-        }
-        const now = getLocalizedDayJs();
-        const oneHourBefore = now.subtract(1, 'hour');
-        const s = calendarSettings.value;
-        const startMin = s.startHour * 60;
-
-        const targetMinutes = now.isSame(oneHourBefore, 'day')
-            ? oneHourBefore.hour() * 60 + oneHourBefore.minute()
-            : now.hour() * 60 + now.minute();
-
-        const scrollTop = minutesToPixels(Math.max(0, targetMinutes - startMin));
-        scrollerRef.value.scrollTop = scrollTop;
+        const time = getLocalizedDayJs(props.initialScrollTime ?? undefined);
+        const minutes = scrollMinutesBefore(time) - calendarSettings.value.startHour * 60;
+        scrollerRef.value.scrollTop = minutesToPixels(Math.max(0, minutes));
     });
 };
 
