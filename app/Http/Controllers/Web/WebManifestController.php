@@ -40,6 +40,7 @@ class WebManifestController extends Controller
             'display' => 'standalone',
         ], 200, [
             'Content-Type' => 'application/manifest+json',
+            'Cache-Control' => 'public, max-age=3600',
         ]);
     }
 }

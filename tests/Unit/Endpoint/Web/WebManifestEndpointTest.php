@@ -18,6 +18,8 @@ class WebManifestEndpointTest extends EndpointTestAbstract
         // Assert
         $response->assertOk();
         $response->assertHeader('Content-Type', 'application/manifest+json');
+        $response->assertHeader('Cache-Control', 'max-age=3600, public');
+        $response->assertCookieMissing(config('session.cookie'));
         $response->assertJsonPath('name', 'solidtime');
         $response->assertJsonPath('short_name', 'solidtime');
         $response->assertJsonPath('icons.0.src', '/favicons/android-chrome-192x192.png');
