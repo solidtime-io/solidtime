@@ -68,6 +68,8 @@ class FaviconEndpointTest extends EndpointTestAbstract
         // Assert
         $response->assertOk();
         $response->assertHeader('Content-Type', 'image/x-icon');
+        // Not cached, so the whitelabel favicon is served once it can be read again
+        $response->assertHeader('Cache-Control', 'no-cache, public');
     }
 
     private function mockWhitelabelFaviconPath(string $path): void
