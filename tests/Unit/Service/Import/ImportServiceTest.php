@@ -339,6 +339,146 @@ class ImportServiceTest extends TestCase
         $this->assertSame(2, TimeEntry::query()->whereBelongsTo($organization, 'organization')->count());
     }
 
+    public function test_process_fails_and_rolls_back_if_organization_exceeds_imported_records_limit(): void
+    {
+        // Arrange
+        config(['import.max_imported_records' => 10]);
+        Storage::fake(config('filesystems.private'));
+        $organization = Organization::factory()->create();
+        Import::factory()->forOrganization($organization)->completed()->create([
+            'records_created' => 5,
+        ]);
+        $data = Storage::disk('testfiles')->get('toggl_time_entries_import_test_1.csv');
+        Storage::disk(config('filesystems.private'))->put('import/test', $data);
+        $import = Import::factory()->forOrganization($organization)->create([
+            'file_path' => 'import/test',
+        ]);
+
+        // Act
+        app(ImportService::class)->process($import);
+
+        // Assert
+        $import->refresh();
+        $this->assertSame(ImportStatus::Failed, $import->status);
+        $this->assertSame('The import would create 9 records, but the organization has already imported 5 records and imports are limited to 10 records in total. '.
+            'Bigger imports are possible, please contact the support.', $import->error_message);
+        $this->assertNull($import->report);
+        $this->assertSame(0, $import->records_created);
+        $this->assertSame(0, TimeEntry::query()->whereBelongsTo($organization, 'organization')->count());
+    }
+
+    public function test_process_succeeds_and_stores_records_created_if_organization_is_exactly_at_imported_records_limit(): void
+    {
+        // Arrange
+        config(['import.max_imported_records' => 14]);
+        Storage::fake(config('filesystems.private'));
+        $organization = Organization::factory()->create();
+        Import::factory()->forOrganization($organization)->completed()->create([
+            'records_created' => 5,
+        ]);
+        $data = Storage::disk('testfiles')->get('toggl_time_entries_import_test_1.csv');
+        Storage::disk(config('filesystems.private'))->put('import/test', $data);
+        $import = Import::factory()->forOrganization($organization)->create([
+            'file_path' => 'import/test',
+        ]);
+
+        // Act
+        app(ImportService::class)->process($import);
+
+        // Assert
+        $import->refresh();
+        $this->assertSame(ImportStatus::Completed, $import->status);
+        $this->assertSame(9, $import->records_created);
+        $this->assertSame(2, TimeEntry::query()->whereBelongsTo($organization, 'organization')->count());
+    }
+
+    public function test_process_ignores_imported_records_limit_and_usage_if_import_ignores_limits(): void
+    {
+        // Arrange
+        config(['import.max_imported_records' => 14]);
+        Storage::fake(config('filesystems.private'));
+        $organization = Organization::factory()->create();
+        Import::factory()->forOrganization($organization)->completed()->create([
+            'records_created' => 5,
+        ]);
+        $data = Storage::disk('testfiles')->get('toggl_time_entries_import_test_1.csv');
+        Storage::disk(config('filesystems.private'))->put('import/admin', $data);
+        $adminImport = Import::factory()->forOrganization($organization)->create([
+            'file_path' => 'import/admin',
+            'ignore_limits' => true,
+        ]);
+
+        // Act
+        app(ImportService::class)->process($adminImport);
+
+        // Arrange
+        Storage::disk(config('filesystems.private'))->put('import/test', $data);
+        $import = Import::factory()->forOrganization($organization)->create([
+            'file_path' => 'import/test',
+        ]);
+        app(ImportService::class)->process($import);
+
+        // Assert
+        // The admin panel import is not limited, but its 9 records also do not count towards the limit.
+        // If they counted, the used amount would already be 14 (5 + 9) and the regular import would fail,
+        // since it creates additional records on top (deduplicated time entries are skipped).
+        $adminImport->refresh();
+        $this->assertSame(ImportStatus::Completed, $adminImport->status);
+        $this->assertSame(9, $adminImport->records_created);
+        $import->refresh();
+        $this->assertSame(ImportStatus::Completed, $import->status);
+        $report = $import->report;
+        $expectedRecords = $report['clients']['created'] + $report['projects']['created'] + $report['tasks']['created']
+            + $report['time_entries']['created'] + $report['tags']['created'] + $report['users']['created'];
+        $this->assertGreaterThan(0, $expectedRecords);
+        $this->assertSame($expectedRecords, $import->records_created);
+    }
+
+    public function test_process_does_not_count_records_of_other_organizations_towards_imported_records_limit(): void
+    {
+        // Arrange
+        config(['import.max_imported_records' => 10]);
+        Storage::fake(config('filesystems.private'));
+        $otherOrganization = Organization::factory()->create();
+        Import::factory()->forOrganization($otherOrganization)->completed()->create([
+            'records_created' => 100,
+        ]);
+        $organization = Organization::factory()->create();
+        $data = Storage::disk('testfiles')->get('toggl_time_entries_import_test_1.csv');
+        Storage::disk(config('filesystems.private'))->put('import/test', $data);
+        $import = Import::factory()->forOrganization($organization)->create([
+            'file_path' => 'import/test',
+        ]);
+
+        // Act
+        app(ImportService::class)->process($import);
+
+        // Assert
+        $this->assertSame(ImportStatus::Completed, $import->refresh()->status);
+    }
+
+    public function test_process_succeeds_if_imported_records_limit_is_null(): void
+    {
+        // Arrange
+        config(['import.max_imported_records' => null]);
+        Storage::fake(config('filesystems.private'));
+        $organization = Organization::factory()->create();
+        Import::factory()->forOrganization($organization)->completed()->create([
+            'records_created' => 1000,
+        ]);
+        $data = Storage::disk('testfiles')->get('toggl_time_entries_import_test_1.csv');
+        Storage::disk(config('filesystems.private'))->put('import/test', $data);
+        $import = Import::factory()->forOrganization($organization)->create([
+            'file_path' => 'import/test',
+        ]);
+
+        // Act
+        app(ImportService::class)->process($import);
+
+        // Assert
+        $this->assertSame(ImportStatus::Completed, $import->refresh()->status);
+    }
+
     public function test_create_file_import_stores_ignore_limits_flag(): void
     {
         // Arrange

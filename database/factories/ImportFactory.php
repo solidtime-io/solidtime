@@ -34,6 +34,7 @@ class ImportFactory extends Factory
             'options' => null,
             'ignore_limits' => false,
             'report' => null,
+            'records_created' => 0,
             'error_message' => null,
             'error_details' => null,
             'started_at' => null,
@@ -79,6 +80,7 @@ class ImportFactory extends Factory
                 'tags' => ['created' => 5],
                 'users' => ['created' => 6],
             ],
+            'records_created' => 21,
         ]);
     }
 

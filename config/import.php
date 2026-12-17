@@ -32,6 +32,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Imported records limit per organization
+    |--------------------------------------------------------------------------
+    |
+    | Maximum number of records (clients, projects, tasks, time entries, tags
+    | and users) an organization can import in total, accumulated over all
+    | of its imports. Imports that would exceed the limit fail and are rolled
+    | back. Imports started via the admin panel are not limited and do not
+    | count towards the limit. Null disables the limit.
+    |
+    */
+
+    'max_imported_records' => is_numeric(env('IMPORT_MAX_IMPORTED_RECORDS')) ? (int) env('IMPORT_MAX_IMPORTED_RECORDS') : null,
+
+    /*
+    |--------------------------------------------------------------------------
     | ZIP extraction limits
     |--------------------------------------------------------------------------
     |
