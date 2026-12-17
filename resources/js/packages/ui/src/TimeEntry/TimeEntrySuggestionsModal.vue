@@ -146,6 +146,15 @@ function act(action: 'accept' | 'dismiss', suggestion: CalendarSuggestion) {
     else emit('dismiss', suggestion);
 }
 
+// A suggestion can also go away without the list's buttons, e.g. through the calendar's;
+// the next one in time is selected then
+watch(edited, (current, previous) => {
+    if (!selectedId.value || current.some((s) => s.id === selectedId.value)) return;
+    const start = previous?.find((s) => s.id === selectedId.value)?.start;
+    const next = start ? current.find((s) => s.start >= start) : undefined;
+    selectedId.value = (next ?? current[current.length - 1])?.id ?? null;
+});
+
 function addAll() {
     for (const suggestion of [...edited.value]) emit('accept', suggestion);
 }

@@ -88,4 +88,17 @@ describe('TimeEntrySuggestionsModal', () => {
         expect(items).toHaveLength(1);
         expect(items[0]!.find('[data-testid="suggestions_modal_description"]').exists()).toBe(true);
     });
+
+    it('selects the next suggestion when the selected one is added from the calendar', async () => {
+        const wrapper = mountModal();
+        // The calendar's buttons emit directly; the list only sees the suggestion go away
+        await wrapper.setProps({ suggestions: suggestions.slice(1) });
+        await nextTick();
+        expect(
+            wrapper
+                .find('[data-suggestion-id="s-2"]')
+                .find('[data-testid="suggestions_modal_description"]')
+                .exists()
+        ).toBe(true);
+    });
 });
