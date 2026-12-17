@@ -43,10 +43,11 @@ class FaviconController extends Controller
             }
         }
 
-        // The solidtime favicon, also when the whitelabel favicon file is missing
+        // The solidtime favicon, also when the whitelabel favicon file is missing or could not be read. In that case it
+        // is not cached, so the whitelabel favicon is served again once the public disk is reachable.
         return response()->file(public_path('favicons/favicon.ico'), [
             'Content-Type' => 'image/x-icon',
-            'Cache-Control' => self::CACHE_CONTROL,
+            'Cache-Control' => $path !== null ? 'no-cache' : self::CACHE_CONTROL,
         ]);
     }
 
@@ -54,7 +55,9 @@ class FaviconController extends Controller
     {
         try {
             $content = Storage::disk(config('filesystems.public'))->get($path);
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
+            report($exception);
+
             return null;
         }
 
