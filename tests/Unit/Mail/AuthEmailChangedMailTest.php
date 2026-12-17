@@ -24,4 +24,19 @@ class AuthEmailChangedMailTest extends TestCase
         $this->assertStringContainsString('contact your administrator immediately', $rendered);
         $this->assertSame('The email address of your account was changed', $mail->subject);
     }
+
+    public function test_mail_uses_the_whitelabel_name(): void
+    {
+        // Arrange
+        $this->actAsWhitelabeledInstance();
+        $mail = new AuthEmailChangedMail('new@example.com');
+
+        // Act
+        $rendered = $mail->render();
+
+        // Assert
+        $this->assertStringContainsString('your Acme Time account was changed', $rendered);
+        $this->assertStringContainsString('Go to Acme Time', $rendered);
+        $this->assertStringNotContainsString('solidtime account', $rendered);
+    }
 }
