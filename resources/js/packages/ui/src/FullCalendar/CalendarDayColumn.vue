@@ -42,6 +42,8 @@ const props = defineProps<{
 
     // Suggestions
     suggestionBoxes: SuggestionBox[];
+    // Outlined, e.g. the suggestion selected in a list next to the calendar
+    highlightedSuggestionId?: string | null;
     getSuggestionBoxLabel: (box: SuggestionBox) => string;
     getSuggestionActivity: (suggestion: CalendarSuggestion) => {
         summary: ActivitySummary;
@@ -213,6 +215,10 @@ const emit = defineEmits<{
                     <TooltipTrigger as-child>
                         <div
                             class="fc-suggestion group/suggestion pointer-events-auto absolute inset-x-0 rounded-sm text-xs overflow-hidden cursor-pointer has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-ring"
+                            :class="{
+                                'fc-suggestion-highlighted':
+                                    sbox.suggestion.id === highlightedSuggestionId,
+                            }"
                             :style="{
                                 top: sbox.top + 'px',
                                 height: sbox.height + 'px',
@@ -613,6 +619,10 @@ const emit = defineEmits<{
     --run-fill: rgba(14, 165, 233, 0.15);
 }
 
+/* Selected from outside the calendar: a solid, darker outline */
+.fc-suggestion.fc-suggestion-highlighted {
+    border: 1.5px solid var(--color-text-secondary);
+}
 /* Opaque, so grid lines and activity behind a suggestion don't show through */
 .fc-suggestion {
     background-color: var(--theme-color-card-background);

@@ -51,7 +51,9 @@ export function coveredShare(
 
 // Activity at most this much covered by entries and suggestions keeps its label,
 // so a short entry or suggestion doesn't leave the rest of the slot unexplained
-const MAX_COVERED_SHARE_FOR_LABEL = 0.5;
+const MAX_COVERED_SHARE_FOR_LABEL = 0.2;
+// The label sits in this many pixels at the top of a box; a box over them hides it
+const LABEL_HEIGHT = 16;
 
 /** Identifies an app + window label pair, to merge counts of the same activity */
 export function activityKey(activity: WindowActivityInPeriod): string {
@@ -101,10 +103,11 @@ export function buildActivityRuns(params: {
 
     const info = boxes.map((box, index) => {
         const top = box.isIdle ? null : params.getTopActivity(box);
+        const covers = [...params.dayEvents, ...params.suggestionBoxes];
         const uncovered =
             !!top &&
-            coveredShare(box, [...params.dayEvents, ...params.suggestionBoxes]) <=
-                MAX_COVERED_SHARE_FOR_LABEL;
+            coveredShare(box, covers) <= MAX_COVERED_SHARE_FOR_LABEL &&
+            !covers.some((cover) => overlaps(box.top, LABEL_HEIGHT, cover));
         const labelled = !!top && box.height >= 16 && (params.isDayView || uncovered);
         // Grouped by top app everywhere, also under entries and suggestions
         // where there is no label, so the line still shows app changes

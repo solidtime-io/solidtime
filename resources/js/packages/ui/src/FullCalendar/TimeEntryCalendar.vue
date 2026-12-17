@@ -84,6 +84,7 @@ const emit = defineEmits<{
     (e: 'refresh'): void;
     (e: 'accept-suggestion', suggestion: CalendarSuggestion): void;
     (e: 'dismiss-suggestion', suggestion: CalendarSuggestion): void;
+    (e: 'select-suggestion', suggestion: CalendarSuggestion): void;
     (e: 'create-activity-rule', activity: WindowActivityInPeriod): void;
 }>();
 
@@ -105,6 +106,19 @@ const props = defineProps<{
     organizationBillableRate: number | null;
     // Local date (YYYY-MM-DD) to open the calendar on, e.g. from a "Fix in calendar" deep link
     initialDate?: string | null;
+    // Embedded uses (like the time list's suggestions) show one fixed day without the toolbar
+    initialView?: 'timeGridWeek' | 'timeGridDay';
+    hideToolbar?: boolean;
+    // Without the weekday and total row above the grid, e.g. when the day is named elsewhere
+    hideDayHeader?: boolean;
+    // Day view with activity as a stripe under the events, like in the week view
+    compactActivity?: boolean;
+    // Outlined and scrolled into view, e.g. the suggestion selected in a list next to it
+    highlightedSuggestionId?: string | null;
+    // Clicking a suggestion emits select-suggestion instead of opening the create modal
+    selectableSuggestions?: boolean;
+    // Where to scroll to when the calendar opens, instead of an hour before now
+    initialScrollTime?: string | null;
 
     createTimeEntry: (
         entry: Omit<TimeEntry, 'id' | 'organization_id' | 'user_id'>
@@ -187,6 +201,7 @@ const {
     // treat the bare date as UTC midnight, landing on the previous local day
     // for negative UTC offsets
     initialDate: props.initialDate ? getLocalizedDayJsFromMinutes(props.initialDate, 0) : null,
+    initialView: props.initialView,
 });
 
 const cssBackground = useCssVariable('--color-bg-background');
@@ -406,7 +421,8 @@ function dismissSuggestion(suggestion: CalendarSuggestion) {
 
 function openSuggestion(suggestion: CalendarSuggestion) {
     if (pressClosedLayer) return;
-    openSuggestionModal(suggestion);
+    if (props.selectableSuggestions) emit('select-suggestion', suggestion);
+    else openSuggestionModal(suggestion);
 }
 
 // The activity a suggestion is based on, shown in its card and when hovering it.
@@ -459,10 +475,15 @@ function openSuggestionModal(suggestion: CalendarSuggestion) {
 const NO_DAY_EVENTS: never[] = [];
 const NO_ACTIVITY_RUNS: ActivityRun[] = [];
 
+// The day view gives activity its own column unless compactActivity asks for the stripe
+const expandsActivity = computed(
+    () => activeView.value === 'timeGridDay' && !props.compactActivity
+);
+
 // Activity grouped into runs per day, shared by the day columns and selection
 const activityRunsByDay = computed<Record<string, ActivityRun[]>>(() => {
     const byDay: Record<string, ActivityRun[]> = {};
-    const isDayView = activeView.value === 'timeGridDay';
+    const isDayView = expandsActivity.value;
     for (const day of viewDays.value) {
         const dayStr = day.format('YYYY-MM-DD');
         byDay[dayStr] = buildActivityRuns({
@@ -579,8 +600,12 @@ watch(showEditTimeEntryModal, (value) => {
  */
 // An open popover, menu or select (any dismissable layer but a tooltip): a
 // press on the grid only closes it, it doesn't start a selection
+// A layer that contains the calendar (like a modal it's shown in) doesn't count
 function hasOpenLayer(): boolean {
-    return !!document.querySelector('[data-dismissable-layer]:not(:has([role="tooltip"]))');
+    const layers = document.querySelectorAll(
+        '[data-dismissable-layer]:not(:has([role="tooltip"]))'
+    );
+    return Array.from(layers).some((layer) => !rootRef.value || !layer.contains(rootRef.value));
 }
 
 function guardedSlotPointerDown(e: PointerEvent, clickRange?: ClickSelection) {
@@ -608,9 +633,34 @@ function onActivityPointerDown(e: PointerEvent, range: ActivityRunRange) {
     });
 }
 
+// Brings the highlighted suggestion into view unless it already is
+watch(
+    () => props.highlightedSuggestionId,
+    (id) => {
+        const scroller = scrollerRef.value;
+        const suggestion = props.suggestions?.find((candidate) => candidate.id === id);
+        if (!scroller || !suggestion) return;
+        const start = getLocalizedDayJs(suggestion.start);
+        const minutes = start.hour() * 60 + start.minute() - calendarSettings.value.startHour * 60;
+        const top = minutesToPixels(Math.max(0, minutes));
+        const bottom =
+            top + minutesToPixels(getLocalizedDayJs(suggestion.end).diff(start, 'minute'));
+        if (top < scroller.scrollTop || bottom > scroller.scrollTop + scroller.clientHeight) {
+            scroller.scrollTo({ top: Math.max(0, top - 32), behavior: 'smooth' });
+        }
+    }
+);
+
 const scrollToCurrentTime = () => {
     nextTick(() => {
         if (!scrollerRef.value) return;
+        if (props.initialScrollTime) {
+            const time = getLocalizedDayJs(props.initialScrollTime).subtract(1, 'hour');
+            const minutes =
+                time.hour() * 60 + time.minute() - calendarSettings.value.startHour * 60;
+            scrollerRef.value.scrollTop = minutesToPixels(Math.max(0, minutes));
+            return;
+        }
         const now = getLocalizedDayJs();
         const oneHourBefore = now.subtract(1, 'hour');
         const s = calendarSettings.value;
@@ -813,6 +863,7 @@ function getEventTimeRange(
 
         <template v-if="!loading">
             <CalendarToolbar
+                v-if="!hideToolbar"
                 :range-label="rangeLabel"
                 :month-label="monthLabel"
                 :active-view="activeView"
@@ -832,6 +883,7 @@ function getEventTimeRange(
                         ref="rootRef"
                         class="fc h-full flex flex-col bg-default-background text-foreground font-inherit border border-border border-l-transparent border-t-transparent overflow-hidden">
                         <div
+                            v-if="!hideDayHeader"
                             class="fc-header-scroll flex border-b border-border shrink-0 sticky top-0 z-10 bg-default-background">
                             <div
                                 class="shrink-0 bg-default-background"
@@ -978,7 +1030,8 @@ function getEventTimeRange(
                                             :get-activity-box-activities="getActivityBoxActivities"
                                             :get-activity-percentage="getActivityPercentage"
                                             :get-activity-text="getActivityText"
-                                            :is-day-view="activeView === 'timeGridDay'"
+                                            :is-day-view="expandsActivity"
+                                            :highlighted-suggestion-id="highlightedSuggestionId"
                                             :show-selection="
                                                 isSelecting || showCreateTimeEntryModal
                                             "

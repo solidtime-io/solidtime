@@ -8,8 +8,9 @@ export function useCalendarNavigation(callbacks: {
     onDatesChange: (payload: { start: Dayjs; end: Dayjs }) => void;
     scrollToCurrentTime: () => void;
     initialDate?: Dayjs | null;
+    initialView?: 'timeGridWeek' | 'timeGridDay';
 }) {
-    const activeView = ref('timeGridWeek');
+    const activeView = ref<string>(callbacks.initialView ?? 'timeGridWeek');
     const currentDate = ref(callbacks.initialDate ?? getLocalizedDayJs());
 
     function getFirstDay(): number {
