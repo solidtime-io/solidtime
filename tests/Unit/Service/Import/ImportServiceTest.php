@@ -395,14 +395,13 @@ class ImportServiceTest extends TestCase
     public function test_process_ignores_imported_records_limit_and_usage_if_import_ignores_limits(): void
     {
         // Arrange
-        config(['import.max_imported_records' => 14]);
+        config(['import.max_imported_records' => 10]);
         Storage::fake(config('filesystems.private'));
         $organization = Organization::factory()->create();
         Import::factory()->forOrganization($organization)->completed()->create([
             'records_created' => 5,
         ]);
-        $data = Storage::disk('testfiles')->get('toggl_time_entries_import_test_1.csv');
-        Storage::disk(config('filesystems.private'))->put('import/admin', $data);
+        Storage::disk(config('filesystems.private'))->put('import/admin', Storage::disk('testfiles')->get('toggl_time_entries_import_test_1.csv'));
         $adminImport = Import::factory()->forOrganization($organization)->create([
             'file_path' => 'import/admin',
             'ignore_limits' => true,
@@ -412,26 +411,24 @@ class ImportServiceTest extends TestCase
         app(ImportService::class)->process($adminImport);
 
         // Arrange
-        Storage::disk(config('filesystems.private'))->put('import/test', $data);
+        // A different file, so the regular import creates new records instead of matching the ones of the admin import.
+        Storage::disk(config('filesystems.private'))->put('import/test', Storage::disk('testfiles')->get('toggl_time_entries_import_test_2.csv'));
         $import = Import::factory()->forOrganization($organization)->create([
             'file_path' => 'import/test',
         ]);
+
+        // Act
         app(ImportService::class)->process($import);
 
         // Assert
-        // The admin panel import is not limited, but its 9 records also do not count towards the limit.
-        // If they counted, the used amount would already be 14 (5 + 9) and the regular import would fail,
-        // since it creates additional records on top (deduplicated time entries are skipped).
+        // The admin panel import is not limited (5 + 9 already exceeds the limit of 10), and its 9 records do not count
+        // towards the limit: the regular import fits with 5 + 4, but would exceed the limit with 5 + 9 + 4.
         $adminImport->refresh();
         $this->assertSame(ImportStatus::Completed, $adminImport->status);
         $this->assertSame(9, $adminImport->records_created);
         $import->refresh();
         $this->assertSame(ImportStatus::Completed, $import->status);
-        $report = $import->report;
-        $expectedRecords = $report['clients']['created'] + $report['projects']['created'] + $report['tasks']['created']
-            + $report['time_entries']['created'] + $report['tags']['created'] + $report['users']['created'];
-        $this->assertGreaterThan(0, $expectedRecords);
-        $this->assertSame($expectedRecords, $import->records_created);
+        $this->assertSame(4, $import->records_created);
     }
 
     public function test_process_does_not_count_records_of_other_organizations_towards_imported_records_limit(): void
