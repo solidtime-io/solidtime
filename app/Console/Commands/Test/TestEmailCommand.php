@@ -34,6 +34,7 @@ class TestEmailCommand extends Command
      */
     public function handle(): int
     {
+        /** @var string $email */
         $email = $this->argument('email');
         $mailerOption = $this->option('mailer');
         $mailer = is_string($mailerOption) && $mailerOption !== ''

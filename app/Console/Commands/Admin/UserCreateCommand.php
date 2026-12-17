@@ -39,9 +39,12 @@ class UserCreateCommand extends Command
      */
     public function handle(): int
     {
+        /** @var string $name */
         $name = $this->argument('name');
         // Lowercased like UserService::createUser() stores it, so the existence check below finds any casing.
-        $email = Str::lower((string) $this->argument('email'));
+        /** @var string $emailArgument */
+        $emailArgument = $this->argument('email');
+        $email = Str::lower($emailArgument);
         $askForPassword = (bool) $this->option('ask-for-password');
         $verifyEmail = (bool) $this->option('verify-email');
 
