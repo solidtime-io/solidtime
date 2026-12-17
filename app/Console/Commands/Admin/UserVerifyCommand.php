@@ -32,7 +32,9 @@ class UserVerifyCommand extends Command
     public function handle(): int
     {
         // Emails are stored lowercase (see UserService::createUser)
-        $email = Str::lower((string) $this->argument('email'));
+        /** @var string $emailArgument */
+        $emailArgument = $this->argument('email');
+        $email = Str::lower($emailArgument);
 
         $this->info('Start verifying user with email "'.$email.'"');
 
