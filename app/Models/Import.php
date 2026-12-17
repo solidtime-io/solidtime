@@ -25,6 +25,7 @@ use Illuminate\Support\Carbon;
  * @property array<string, mixed>|null $options
  * @property bool $ignore_limits
  * @property array<string, mixed>|null $report
+ * @property int $records_created
  * @property string|null $error_message
  * @property string|null $error_details
  * @property Carbon|null $started_at
