@@ -21,6 +21,6 @@
     },
     "Whitelabel": {
         "repository": "solidtime-io/extension-whitelabel",
-        "ref": "feature/whitelabel"
+        "ref": "v0.0.1"
     }
 }
