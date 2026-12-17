@@ -18,6 +18,7 @@ class RobotsTxtEndpointTest extends EndpointTestAbstract
         // Assert
         $response->assertOk();
         $response->assertHeader('Content-Type', 'text/plain; charset=UTF-8');
+        $response->assertCookieMissing(config('session.cookie'));
         $this->assertSame("User-agent: *\nDisallow: /\n", $response->getContent());
     }
 
