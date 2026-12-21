@@ -8,7 +8,8 @@
 {{-- Many email clients do not display SVG, without a PNG or JPEG logo the name is shown instead --}}
 {{ $whitelabel->getName() }}
 @else
-<img src="{{ asset('images/solidtime-logo.png') }}" srcset="{{ asset('images/solidtime-logo.svg') }}" class="logo" alt="solidtime Logo">
+{{-- url() and not asset(): with a versioned ASSET_URL the logo of an old email would point to a release folder that may be cleaned up --}}
+<img src="{{ url('images/solidtime-logo.png') }}" srcset="{{ url('images/solidtime-logo.svg') }}" class="logo" alt="solidtime Logo">
 @endif
 </a>
 </td>

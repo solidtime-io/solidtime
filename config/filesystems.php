@@ -67,6 +67,20 @@ return [
             'report' => false,
         ],
 
+        // Public files of each release, uploaded by `php artisan assets:publish` and served through ASSET_URL.
+        'assets' => [
+            'driver' => 's3',
+            'key' => env('ASSETS_S3_ACCESS_KEY_ID', env('S3_ACCESS_KEY_ID')),
+            'secret' => env('ASSETS_S3_SECRET_ACCESS_KEY', env('S3_SECRET_ACCESS_KEY')),
+            'region' => env('ASSETS_S3_REGION', env('S3_REGION')),
+            'bucket' => env('ASSETS_S3_BUCKET'),
+            'endpoint' => env('ASSETS_S3_ENDPOINT', env('S3_ENDPOINT')),
+            'use_path_style_endpoint' => env('ASSETS_S3_USE_PATH_STYLE_ENDPOINT', env('S3_USE_PATH_STYLE_ENDPOINT', false)),
+            'visibility' => env('ASSETS_S3_VISIBILITY', 'public'),
+            'throw' => true,
+            'report' => false,
+        ],
+
         'testfiles' => [
             'driver' => 'local',
             'root' => resource_path('testfiles'),

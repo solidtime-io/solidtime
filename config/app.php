@@ -96,7 +96,15 @@ return [
         explode(',', (string) env('TRUSTED_HOSTS', ''))
     ))),
 
-    'asset_url' => env('ASSET_URL'),
+    /*
+    | With ASSET_URL_VERSIONED enabled, the build (APP_BUILD) is appended to ASSET_URL, so every release loads its
+    | files from its own folder, for example https://cdn.example.com/<build>/build/assets/app.js. Old releases keep
+    | their folder, so tabs and pods still on an older release find their files during and after a deploy.
+    | `php artisan assets:publish` uploads the folder and must finish before the release serves traffic.
+    */
+    'asset_url' => (bool) env('ASSET_URL_VERSIONED', false) && filled(env('ASSET_URL')) && ! in_array((string) env('APP_BUILD'), ['', '0'], true)
+        ? rtrim((string) env('ASSET_URL'), '/').'/'.env('APP_BUILD')
+        : env('ASSET_URL'),
 
     'force_https' => (bool) env('APP_FORCE_HTTPS', false),
 
