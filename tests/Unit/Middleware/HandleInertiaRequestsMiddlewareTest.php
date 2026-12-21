@@ -7,8 +7,10 @@ namespace Tests\Unit\Middleware;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Service\BillingContract;
 use App\Service\WhitelabelContract;
+use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -170,5 +172,48 @@ class HandleInertiaRequestsMiddlewareTest extends MiddlewareTestAbstract
 
         // Assert
         $response->assertOk();
+    }
+
+    public function test_version_changes_with_the_build_manifest_even_when_an_asset_url_is_set(): void
+    {
+        // Arrange
+        config(['app.asset_url' => 'https://cdn.example.com']);
+        $publicPath = sys_get_temp_dir().'/inertia-version-test-'.uniqid();
+        File::ensureDirectoryExists($publicPath.'/build');
+        $this->app->usePublicPath($publicPath);
+        $middleware = new HandleInertiaRequests;
+
+        try {
+            // Act
+            File::put($publicPath.'/build/manifest.json', '{"resources/js/app.ts":{"file":"assets/app-old.js"}}');
+            $oldVersion = $middleware->version(new Request);
+            File::put($publicPath.'/build/manifest.json', '{"resources/js/app.ts":{"file":"assets/app-new.js"}}');
+            $newVersion = $middleware->version(new Request);
+        } finally {
+            File::deleteDirectory($publicPath);
+        }
+
+        // Assert
+        $this->assertNotNull($oldVersion);
+        $this->assertNotSame($oldVersion, $newVersion);
+    }
+
+    public function test_version_falls_back_to_the_asset_url_without_a_build_manifest(): void
+    {
+        // Arrange
+        config(['app.asset_url' => 'https://cdn.example.com']);
+        $publicPath = sys_get_temp_dir().'/inertia-version-test-'.uniqid();
+        File::ensureDirectoryExists($publicPath);
+        $this->app->usePublicPath($publicPath);
+
+        try {
+            // Act
+            $version = (new HandleInertiaRequests)->version(new Request);
+        } finally {
+            File::deleteDirectory($publicPath);
+        }
+
+        // Assert
+        $this->assertSame(hash('xxh128', 'https://cdn.example.com'), $version);
     }
 }

@@ -9,8 +9,11 @@ import type { User } from '@/types/models';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { type DefineComponent } from 'vue';
 import { setupPrefetching } from '@/utils/prefetch';
+import { reloadOnStaleAssets } from '@/utils/reloadOnStaleAssets';
 import { getWhitelabel } from '@/utils/whitelabel';
 import { withTabTimer } from '@/utils/useTabTimerIndicator';
+
+reloadOnStaleAssets();
 
 interface ExtensionManifest {
     name?: string;

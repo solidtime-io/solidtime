@@ -30,6 +30,13 @@ class HandleInertiaRequests extends Middleware
      */
     public function version(Request $request): ?string
     {
+        // The parent hashes ASSET_URL when it is set, and that URL stays the same from release to release,
+        // so open tabs would never be told to reload and would ask for chunks that no longer exist.
+        $manifest = public_path('build/manifest.json');
+        if (file_exists($manifest)) {
+            return hash_file('xxh128', $manifest);
+        }
+
         return parent::version($request);
     }
 
