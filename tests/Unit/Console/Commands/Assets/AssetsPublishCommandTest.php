@@ -107,4 +107,18 @@ class AssetsPublishCommandTest extends TestCase
         $this->assertStringContainsString('APP_BUILD is not set', Artisan::output());
         $this->assertSame([], Storage::disk('assets')->allFiles());
     }
+
+    public function test_fails_with_an_empty_disk_option(): void
+    {
+        // Arrange
+        config(['app.build' => 'abc12345']);
+
+        // Act
+        $exitCode = $this->withoutMockingConsoleOutput()->artisan('assets:publish', ['--disk' => '']);
+
+        // Assert
+        $this->assertSame(Command::FAILURE, $exitCode);
+        $this->assertStringContainsString('The --disk option needs a disk name.', Artisan::output());
+        $this->assertSame([], Storage::disk('assets')->allFiles());
+    }
 }
