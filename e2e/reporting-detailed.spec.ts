@@ -799,7 +799,8 @@ test.describe('Reporting Detailed Pagination', () => {
             page.getByRole('button', { name: 'Previous Page' }).click(),
             waitForDetailedReportingUpdate(page),
         ]);
-        expect((await page.getByText(descriptions[0]!).count()) > 0).toBe(true);
+        // Which entries are on page 1 depends on their random IDs, so check one that was seen there before
+        await expect(page.getByText([...visiblePage1][0]!).first()).toBeVisible();
     });
 
     test('test that reporting pagination is not shown when there are 15 or fewer time entries', async ({
