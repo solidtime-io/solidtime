@@ -398,11 +398,13 @@ class TimeEntryEndpointTest extends ApiEndpointTestAbstract
                 Carbon::now()->timezone($data->user->timezone)->subDays(2)->endOfDay()->utc()
             )
             ->createMany(3);
-        $timeEntriesBeforeSorted = $timeEntriesBefore->sortByDesc('start')->values();
         $timeEntriesDirectlyBeforeLimit = TimeEntry::factory()->forOrganization($data->organization)->forMember($data->member)
             ->create([
                 'start' => Carbon::now()->timezone($data->user->timezone)->subDays(2)->endOfDay()->utc(),
             ]);
+        // Same order as the endpoint, the random entries can start in the same second as each other or as the limit entry
+        $timeEntriesBeforeSorted = $timeEntriesBefore->push($timeEntriesDirectlyBeforeLimit)
+            ->sortBy([['start', 'desc'], ['id', 'asc']])->values();
         Passport::actingAs($data->user);
 
         // Act
@@ -419,10 +421,10 @@ class TimeEntryEndpointTest extends ApiEndpointTestAbstract
             ->has('meta')
             ->where('meta.total', 4)
             ->count('data', 4)
-            ->where('data.0.id', $timeEntriesDirectlyBeforeLimit->getKey())
-            ->where('data.1.id', $timeEntriesBeforeSorted->get(0)->getKey())
-            ->where('data.2.id', $timeEntriesBeforeSorted->get(1)->getKey())
-            ->where('data.3.id', $timeEntriesBeforeSorted->get(2)->getKey())
+            ->where('data.0.id', $timeEntriesBeforeSorted->get(0)->getKey())
+            ->where('data.1.id', $timeEntriesBeforeSorted->get(1)->getKey())
+            ->where('data.2.id', $timeEntriesBeforeSorted->get(2)->getKey())
+            ->where('data.3.id', $timeEntriesBeforeSorted->get(3)->getKey())
         );
     }
 
@@ -718,7 +720,6 @@ class TimeEntryEndpointTest extends ApiEndpointTestAbstract
         $timeEntriesAfter = TimeEntry::factory()->forOrganization($data->organization)->forMember($data->member)
             ->startBetween(Carbon::now($data->user->timezone)->startOfDay()->utc(), Carbon::now($data->user->timezone)->utc())
             ->createMany(3);
-        $timeEntriesAfterSorted = $timeEntriesAfter->sortByDesc('start')->values();
         $timeEntriesBefore = TimeEntry::factory()->forOrganization($data->organization)->forMember($data->member)
             ->startBetween(Carbon::now($data->user->timezone)->subDay()->startOfDay()->utc(), Carbon::now($data->user->timezone)->subDay()->endOfDay()->utc())
             ->createMany(3);
@@ -726,12 +727,15 @@ class TimeEntryEndpointTest extends ApiEndpointTestAbstract
             ->create([
                 'start' => Carbon::now($data->user->timezone)->startOfDay()->utc(),
             ]);
+        // Same order as the endpoint, the random entries can start in the same second as each other or as the limit entry
+        $timeEntriesAfterSorted = $timeEntriesAfter->push($timeEntriesDirectlyAfterLimit)
+            ->sortBy([['start', 'desc'], ['id', 'asc']])->values();
         Passport::actingAs($data->user);
 
         // Act
         $response = $this->getJson(route('api.v1.time-entries.index', [
             $data->organization->getKey(),
-            'start' => Carbon::now($data->user->timezone)->subDay()->endOfDay()->toIso8601ZuluString(), // yesterday
+            'start' => Carbon::now($data->user->timezone)->startOfDay()->toIso8601ZuluString(),
             'member_id' => $data->member->getKey(),
         ]));
 
@@ -745,7 +749,7 @@ class TimeEntryEndpointTest extends ApiEndpointTestAbstract
             ->where('data.0.id', $timeEntriesAfterSorted->get(0)->getKey())
             ->where('data.1.id', $timeEntriesAfterSorted->get(1)->getKey())
             ->where('data.2.id', $timeEntriesAfterSorted->get(2)->getKey())
-            ->where('data.3.id', $timeEntriesDirectlyAfterLimit->getKey())
+            ->where('data.3.id', $timeEntriesAfterSorted->get(3)->getKey())
         );
     }
 
