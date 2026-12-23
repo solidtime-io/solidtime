@@ -42,6 +42,20 @@ The local development environment runs on [Laravel Sail](https://laravel.com/doc
 
 File storage uses [RustFS](https://rustfs.com), an S3-compatible object storage. The `rustfs-create-bucket` service creates the public `local` bucket on startup.
 
+### Worktrees
+
+`bin/worktree` creates git worktrees next to the main checkout, for example to work on several features or with several agents at the same time:
+
+| Level | Command | Use for |
+| --- | --- | --- |
+| Normal | `bin/worktree create feature/email-rework` | Only the code |
+| Light | `bin/worktree create feature/email-rework --light` | PHPUnit, PHPStan, Pint, ESLint, Vitest and builds. One idle container, own databases on the `pgsql_test` server of the main setup. |
+| Full | `bin/worktree create feature/email-rework --full` | Everything including the website and e2e tests. A separate setup on `http://email-rework.solidtime.test`. |
+
+This creates `../solidtime-email-rework`. In light and full worktrees the usual `./vendor/bin/sail` commands work. After a restart of Docker, start the containers again with `./vendor/bin/sail up -d` in the worktree; light worktrees also need `pgsql_test` and `gotenberg` of the main setup. Requires Docker Compose 2.33 or newer.
+
+`bin/worktree upgrade`, `list` and `remove` manage existing worktrees, see `bin/worktree help` for all options. Always delete worktrees with `bin/worktree remove`, so that their containers, volumes and databases are deleted as well.
+
 ## Issues & Feature Requests
 
 If you 

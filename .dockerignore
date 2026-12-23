@@ -16,6 +16,8 @@ e2e
 tests
 
 docker-compose.yml
+docker-compose.worktree-light.yml
+bin/worktree
 docker/local
 
 .phpunit.cache

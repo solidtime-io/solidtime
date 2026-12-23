@@ -9,20 +9,20 @@ services:
         labels:
             - "traefik.enable=true"
             - "traefik.docker.network=${NETWORK_NAME}"
-            - "traefik.http.services.solidtime-dev.loadbalancer.server.port=80"
-            - "traefik.http.routers.solidtime-dev.rule=Host(`${NGINX_HOST_NAME}`)"
-            - "traefik.http.routers.solidtime-dev.entrypoints=web"
-            - "traefik.http.routers.solidtime-dev.service=solidtime-dev"
-            - "traefik.http.routers.solidtime-dev-https.rule=Host(`${NGINX_HOST_NAME}`)"
-            - "traefik.http.routers.solidtime-dev-https.service=solidtime-dev"
-            - "traefik.http.routers.solidtime-dev-https.entrypoints=websecure"
-            - "traefik.http.routers.solidtime-dev-https.tls=true"
+            - "traefik.http.services.${TRAEFIK_PREFIX:-solidtime-dev}.loadbalancer.server.port=80"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}.rule=Host(`${NGINX_HOST_NAME}`)"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}.entrypoints=web"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}.service=${TRAEFIK_PREFIX:-solidtime-dev}"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-https.rule=Host(`${NGINX_HOST_NAME}`)"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-https.service=${TRAEFIK_PREFIX:-solidtime-dev}"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-https.entrypoints=websecure"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-https.tls=true"
             # vite
-            - "traefik.http.services.solidtime-dev-vite.loadbalancer.server.port=5173"
+            - "traefik.http.services.${TRAEFIK_PREFIX:-solidtime-dev}-vite.loadbalancer.server.port=5173"
             # http
-            - "traefik.http.routers.solidtime-dev-vite.rule=Host(`${VITE_HOST_NAME}`)"
-            - "traefik.http.routers.solidtime-dev-vite.service=solidtime-dev-vite"
-            - "traefik.http.routers.solidtime-dev-vite.entrypoints=web"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-vite.rule=Host(`${VITE_HOST_NAME}`)"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-vite.service=${TRAEFIK_PREFIX:-solidtime-dev}-vite"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-vite.entrypoints=web"
         extra_hosts:
             - "host.docker.internal:host-gateway"
             - "storage.${NGINX_HOST_NAME}:${REVERSE_PROXY_IP:-10.100.100.10}"
@@ -38,8 +38,11 @@ services:
         volumes:
             - '.:/var/www/html'
         networks:
-            - sail
-            - reverse-proxy
+            # The service names of all running setups (worktrees) exist in the reverse-proxy network.
+            # The higher priority makes sure that, for example, "mailpit" is the one of this setup.
+            sail:
+                gw_priority: 1
+            reverse-proxy:
         depends_on:
             - pgsql
     pgsql:
@@ -95,19 +98,21 @@ services:
         labels:
             - "traefik.enable=true"
             - "traefik.docker.network=${NETWORK_NAME}"
-            - "traefik.http.services.solidtime-dev-mailpit.loadbalancer.server.port=8025"
-            - "traefik.http.routers.solidtime-dev-mailpit.rule=Host(`mail.${NGINX_HOST_NAME}`)"
-            - "traefik.http.routers.solidtime-dev-mailpit.entrypoints=web"
-            - "traefik.http.routers.solidtime-dev-mailpit.service=solidtime-dev-mailpit"
-            - "traefik.http.routers.solidtime-dev-mailpit-https.rule=Host(`mail.${NGINX_HOST_NAME}`)"
-            - "traefik.http.routers.solidtime-dev-mailpit-https.service=solidtime-dev-mailpit"
-            - "traefik.http.routers.solidtime-dev-mailpit-https.entrypoints=websecure"
-            - "traefik.http.routers.solidtime-dev-mailpit-https.tls=true"
+            - "traefik.http.services.${TRAEFIK_PREFIX:-solidtime-dev}-mailpit.loadbalancer.server.port=8025"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-mailpit.rule=Host(`mail.${NGINX_HOST_NAME}`)"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-mailpit.entrypoints=web"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-mailpit.service=${TRAEFIK_PREFIX:-solidtime-dev}-mailpit"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-mailpit-https.rule=Host(`mail.${NGINX_HOST_NAME}`)"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-mailpit-https.service=${TRAEFIK_PREFIX:-solidtime-dev}-mailpit"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-mailpit-https.entrypoints=websecure"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-mailpit-https.tls=true"
         networks:
             - sail
             - reverse-proxy
     playwright:
         image: mcr.microsoft.com/playwright:v1.62.1-jammy
+        environment:
+            PLAYWRIGHT_BASE_URL: 'http://${NGINX_HOST_NAME}'
         command: ['npx', 'playwright', 'test', '--ui-port=8080', '--ui-host=0.0.0.0']
         working_dir: /src
         extra_hosts:
@@ -118,15 +123,18 @@ services:
         labels:
             - "traefik.enable=true"
             - "traefik.docker.network=${NETWORK_NAME}"
-            - "traefik.http.services.solidtime-dev-playwright.loadbalancer.server.port=8080"
-            - "traefik.http.routers.solidtime-dev-playwright.rule=Host(`playwright.${NGINX_HOST_NAME}`)"
-            - "traefik.http.routers.solidtime-dev-playwright.entrypoints=web"
-            - "traefik.http.routers.solidtime-dev-playwright-https.rule=Host(`playwright.${NGINX_HOST_NAME}`)"
-            - "traefik.http.routers.solidtime-dev-playwright-https.entrypoints=websecure"
-            - "traefik.http.routers.solidtime-dev-playwright-https.tls=true"
+            - "traefik.http.services.${TRAEFIK_PREFIX:-solidtime-dev}-playwright.loadbalancer.server.port=8080"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-playwright.rule=Host(`playwright.${NGINX_HOST_NAME}`)"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-playwright.entrypoints=web"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-playwright-https.rule=Host(`playwright.${NGINX_HOST_NAME}`)"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-playwright-https.entrypoints=websecure"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-playwright-https.tls=true"
         networks:
-            - sail
-            - reverse-proxy
+            # The service names of all running setups (worktrees) exist in the reverse-proxy network.
+            # The higher priority makes sure that, for example, "mailpit" is the one of this setup.
+            sail:
+                gw_priority: 1
+            reverse-proxy:
         volumes:
             - '.:/src'
     rustfs:
@@ -154,41 +162,41 @@ services:
             - "traefik.enable=true"
             - "traefik.docker.network=${NETWORK_NAME}"
             # Storage Frontend
-            - "traefik.http.services.solidtime-dev-storage-frontend.loadbalancer.server.port=9000"
+            - "traefik.http.services.${TRAEFIK_PREFIX:-solidtime-dev}-storage-frontend.loadbalancer.server.port=9000"
             # http
-            - "traefik.http.routers.solidtime-dev-storage-frontend.rule=Host(`storage.${NGINX_HOST_NAME}`)"
-            - "traefik.http.routers.solidtime-dev-storage-frontend.service=solidtime-dev-storage-frontend"
-            - "traefik.http.routers.solidtime-dev-storage-frontend.entrypoints=web"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-storage-frontend.rule=Host(`storage.${NGINX_HOST_NAME}`)"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-storage-frontend.service=${TRAEFIK_PREFIX:-solidtime-dev}-storage-frontend"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-storage-frontend.entrypoints=web"
             # https
-            - "traefik.http.routers.solidtime-dev-storage-frontend-https.rule=Host(`storage.${NGINX_HOST_NAME}`)"
-            - "traefik.http.routers.solidtime-dev-storage-frontend-https.service=solidtime-dev-storage-frontend"
-            - "traefik.http.routers.solidtime-dev-storage-frontend-https.entrypoints=websecure"
-            - "traefik.http.routers.solidtime-dev-storage-frontend-https.tls=true"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-storage-frontend-https.rule=Host(`storage.${NGINX_HOST_NAME}`)"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-storage-frontend-https.service=${TRAEFIK_PREFIX:-solidtime-dev}-storage-frontend"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-storage-frontend-https.entrypoints=websecure"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-storage-frontend-https.tls=true"
             # Storage Management (RustFS console)
             # The console is served under /rustfs/console/ and `/` returns 403, so GET / is redirected there.
             # Only GET / is redirected: the console logs in with a signed STS `POST /`, and redirecting that
             # makes the browser replay the signature against /rustfs/console/ (SignatureDoesNotMatch).
-            - "traefik.http.services.solidtime-dev-storage-management.loadbalancer.server.port=9001"
-            - "traefik.http.middlewares.solidtime-dev-storage-management-root.redirectregex.regex=^(https?://[^/]+)/?$$"
-            - "traefik.http.middlewares.solidtime-dev-storage-management-root.redirectregex.replacement=$${1}/rustfs/console/"
+            - "traefik.http.services.${TRAEFIK_PREFIX:-solidtime-dev}-storage-management.loadbalancer.server.port=9001"
+            - "traefik.http.middlewares.${TRAEFIK_PREFIX:-solidtime-dev}-storage-management-root.redirectregex.regex=^(https?://[^/]+)/?$$"
+            - "traefik.http.middlewares.${TRAEFIK_PREFIX:-solidtime-dev}-storage-management-root.redirectregex.replacement=$${1}/rustfs/console/"
             # http
-            - "traefik.http.routers.solidtime-dev-storage-management.rule=Host(`storage-management.${NGINX_HOST_NAME}`)"
-            - "traefik.http.routers.solidtime-dev-storage-management.service=solidtime-dev-storage-management"
-            - "traefik.http.routers.solidtime-dev-storage-management.entrypoints=web"
-            - "traefik.http.routers.solidtime-dev-storage-management-root.rule=Host(`storage-management.${NGINX_HOST_NAME}`) && Method(`GET`) && Path(`/`)"
-            - "traefik.http.routers.solidtime-dev-storage-management-root.service=solidtime-dev-storage-management"
-            - "traefik.http.routers.solidtime-dev-storage-management-root.entrypoints=web"
-            - "traefik.http.routers.solidtime-dev-storage-management-root.middlewares=solidtime-dev-storage-management-root"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-storage-management.rule=Host(`storage-management.${NGINX_HOST_NAME}`)"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-storage-management.service=${TRAEFIK_PREFIX:-solidtime-dev}-storage-management"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-storage-management.entrypoints=web"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-storage-management-root.rule=Host(`storage-management.${NGINX_HOST_NAME}`) && Method(`GET`) && Path(`/`)"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-storage-management-root.service=${TRAEFIK_PREFIX:-solidtime-dev}-storage-management"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-storage-management-root.entrypoints=web"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-storage-management-root.middlewares=${TRAEFIK_PREFIX:-solidtime-dev}-storage-management-root"
             # https
-            - "traefik.http.routers.solidtime-dev-storage-management-https.rule=Host(`storage-management.${NGINX_HOST_NAME}`)"
-            - "traefik.http.routers.solidtime-dev-storage-management-https.service=solidtime-dev-storage-management"
-            - "traefik.http.routers.solidtime-dev-storage-management-https.entrypoints=websecure"
-            - "traefik.http.routers.solidtime-dev-storage-management-https.tls=true"
-            - "traefik.http.routers.solidtime-dev-storage-management-root-https.rule=Host(`storage-management.${NGINX_HOST_NAME}`) && Method(`GET`) && Path(`/`)"
-            - "traefik.http.routers.solidtime-dev-storage-management-root-https.service=solidtime-dev-storage-management"
-            - "traefik.http.routers.solidtime-dev-storage-management-root-https.entrypoints=websecure"
-            - "traefik.http.routers.solidtime-dev-storage-management-root-https.tls=true"
-            - "traefik.http.routers.solidtime-dev-storage-management-root-https.middlewares=solidtime-dev-storage-management-root"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-storage-management-https.rule=Host(`storage-management.${NGINX_HOST_NAME}`)"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-storage-management-https.service=${TRAEFIK_PREFIX:-solidtime-dev}-storage-management"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-storage-management-https.entrypoints=websecure"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-storage-management-https.tls=true"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-storage-management-root-https.rule=Host(`storage-management.${NGINX_HOST_NAME}`) && Method(`GET`) && Path(`/`)"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-storage-management-root-https.service=${TRAEFIK_PREFIX:-solidtime-dev}-storage-management"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-storage-management-root-https.entrypoints=websecure"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-storage-management-root-https.tls=true"
+            - "traefik.http.routers.${TRAEFIK_PREFIX:-solidtime-dev}-storage-management-root-https.middlewares=${TRAEFIK_PREFIX:-solidtime-dev}-storage-management-root"
 
     rustfs-create-bucket:
         image: 'rustfs/rustfs:1.0.7'

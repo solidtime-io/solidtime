@@ -1,0 +1,24 @@
+# Setup of a light worktree, see bin/worktree.
+# A single idle container to run commands in (tests, linters, builds). It joins the network of the main setup
+# to use its pgsql_test server, on which every light worktree has its own databases.
+services:
+    # Not called laravel.test, that name would also resolve to this container in the network of the main setup
+    worktree:
+        image: sail-8.3/app
+        command: ['sleep', 'infinity']
+        init: true
+        environment:
+            WWWUSER: '${WWWUSER}'
+            LARAVEL_SAIL: 1
+            XDEBUG_MODE: '${SAIL_XDEBUG_MODE:-off}'
+            XDEBUG_CONFIG: '${SAIL_XDEBUG_CONFIG:-client_host=host.docker.internal}'
+        extra_hosts:
+            - 'host.docker.internal:host-gateway'
+        volumes:
+            - '.:/var/www/html'
+        networks:
+            - main
+networks:
+    main:
+        name: '${MAIN_NETWORK_NAME}'
+        external: true
