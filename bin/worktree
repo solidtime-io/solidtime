@@ -1,0 +1,672 @@
+#!/usr/bin/env bash
+#
+# Creates and removes git worktrees with different levels of isolation, see `bin/worktree help`.
+# Needs to work with bash 3.2, the version that macOS ships.
+
+set -euo pipefail
+
+# These would take precedence over the .env file of the worktree
+unset COMPOSE_PROJECT_NAME COMPOSE_FILE COMPOSE_PROFILES
+
+WWWUSER=$(id -u)
+WWWGROUP=$(id -g)
+export WWWUSER WWWGROUP
+
+APP_IMAGE='sail-8.3/app'
+LIGHT_COMPOSE_FILE='docker-compose.worktree-light.yml'
+# Subdomains of the main setup
+RESERVED_NAMES=' mail storage storage-management vite playwright '
+
+usage() {
+    cat <<'EOF'
+Usage:
+  bin/worktree create <branch> [--light|--full] [options]
+  bin/worktree upgrade <name> --light|--full [--copy-env]
+  bin/worktree list
+  bin/worktree remove <name> [--force]
+
+Levels:
+  (default)  Only the code
+  --light    Dependencies, one idle container and own databases on the pgsql_test server of the main setup.
+             Also uses gotenberg of the main setup, both are started if necessary.
+             For PHPUnit, PHPStan, Pint, ESLint, Vitest and builds. No website and no e2e tests.
+  --full     A complete, separate setup on http://<name>.<domain of the main setup>, including e2e tests
+
+The name is the part of the branch after the last slash: feature/email-rework is created in
+../solidtime-email-rework. A branch without a slash gets the prefix feature/, unless it already exists.
+
+Options for create:
+  --name <name>        Use a different name
+  --base <ref>         Start point of a new branch (default: origin/main)
+  --extensions <list>  Comma-separated extensions, in the version of extensions/manifest.json or
+                       with an explicit ref, for example: MyExtension,OtherExtension@feature/my-branch
+  --copy-env           Base the .env of a full worktree on the one of the main checkout instead of
+                       .env.example. This includes all secrets in it.
+
+Inside a light or full worktree the usual sail commands work: bash vendor/bin/sail composer test
+EOF
+}
+
+info() { printf '\033[34m==>\033[0m %s\n' "$*"; }
+warn() { printf '\033[33mWarning:\033[0m %s\n' "$*" >&2; }
+fail() {
+    printf '\033[31mError:\033[0m %s\n' "$*" >&2
+    exit 1
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------------------------------------------------
+
+# get_env <file> <key>
+get_env() {
+    [ -f "$1" ] || return 0
+    awk -v key="$2" '
+        index($0, key "=") == 1 { value = substr($0, length(key) + 2) }
+        END { gsub(/^["\047]|["\047]$/, "", value); print value }
+    ' "$1"
+}
+
+# set_env <file> <key> <value>, replaces an existing value or appends it
+set_env() {
+    KEY="$2" VALUE="$3" awk '
+        index($0, ENVIRON["KEY"] "=") == 1 { if (!done) print ENVIRON["KEY"] "=" ENVIRON["VALUE"]; done = 1; next }
+        { print }
+        END { if (!done) print ENVIRON["KEY"] "=" ENVIRON["VALUE"] }
+    ' "$1" >"$1.tmp"
+    # Keeps the permissions of the file
+    cat "$1.tmp" >"$1"
+    rm "$1.tmp"
+}
+
+# Settings of a worktree are stored in its git directory, so they disappear together with the worktree
+state_file() {
+    local git_dir
+    git_dir=$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null) || return 0
+    echo "$git_dir/solidtime-worktree"
+}
+
+worktree_paths() {
+    git -C "$MAIN" worktree list --porcelain | sed -n 's/^worktree //p'
+}
+
+# Sets DIR, LEVEL and PROJECT of an existing worktree
+load_worktree() {
+    NAME=$1
+    DIR="$PARENT/solidtime-$NAME"
+    [ -d "$DIR" ] || fail "There is no worktree $DIR"
+    local state
+    state=$(state_file "$DIR")
+    [ -n "$state" ] && [ -f "$state" ] || fail "$DIR was not created by bin/worktree"
+    LEVEL=$(get_env "$state" LEVEL)
+    PROJECT="solidtime-$NAME"
+}
+
+require_docker() {
+    docker info >/dev/null 2>&1 || fail 'Docker is not running'
+}
+
+project_resources() {
+    docker ps -aq --filter "label=com.docker.compose.project=$1"
+    docker volume ls -q --filter "label=com.docker.compose.project=$1"
+}
+
+# Works by label instead of with `docker compose down`, so it does not depend on the .env file of the worktree
+remove_project_resources() {
+    local ids
+    ids=$(docker ps -aq --filter "label=com.docker.compose.project=$1")
+    [ -z "$ids" ] || echo "$ids" | xargs docker rm -fv >/dev/null
+    ids=$(docker volume ls -q --filter "label=com.docker.compose.project=$1")
+    [ -z "$ids" ] || echo "$ids" | xargs docker volume rm >/dev/null
+    ids=$(docker network ls -q --filter "label=com.docker.compose.project=$1")
+    [ -z "$ids" ] || echo "$ids" | xargs docker network rm >/dev/null
+}
+
+main_compose() {
+    (cd "$MAIN" && docker compose "$@")
+}
+
+test_server_sql() {
+    main_compose exec -T pgsql_test sh -c 'psql -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -Atq' <<<"$1"
+}
+
+# start_main_service <service>
+start_main_service() {
+    if [ -z "$(main_compose ps -q --status running "$1")" ]; then
+        info "Starting $1 of the main setup"
+        main_compose up -d --no-recreate "$1"
+    fi
+}
+
+start_test_server() {
+    start_main_service pgsql_test
+    wait_for 'the pgsql_test server' main_compose exec -T pgsql_test pg_isready -q -h 127.0.0.1
+}
+
+# wait_for <description> <command...>
+wait_for() {
+    local description=$1 attempt
+    shift
+    for attempt in $(seq 1 60); do
+        if "$@" >/dev/null 2>&1; then
+            return 0
+        fi
+        sleep 1
+    done
+    fail "Timed out waiting for $description"
+}
+
+database_name() {
+    echo "wt_$(echo "$1" | tr '-' '_')"
+}
+
+drop_databases() {
+    local base database
+    base=$(database_name "$1")
+    start_test_server
+    # The databases with the suffix _test_<n> are created by the parallel tests
+    for database in $(test_server_sql "select datname from pg_database
+        where datname in ('$base', '${base}__dev') or datname ~ '^${base}_test_[0-9]+\$'"); do
+        test_server_sql "drop database \"$database\" with (force)"
+    done
+}
+
+# Runs a command in the app container of the worktree
+app() {
+    local service='laravel.test'
+    [ "$LEVEL" != light ] || service='worktree'
+    (cd "$DIR" && docker compose exec -T -u sail "$service" "$@" </dev/null)
+}
+
+app_user_is_ready() {
+    [ "$(app id -u)" = "$WWWUSER" ]
+}
+
+# Copy-on-write where the file system supports it, so the copy needs almost no disk space
+clone_directory() {
+    if [ "$(uname)" = Darwin ]; then
+        cp -cR "$1" "$2" 2>/dev/null || { rm -rf "$2" && cp -R "$1" "$2"; }
+    else
+        cp -a --reflink=auto "$1" "$2"
+    fi
+}
+
+free_database_port() {
+    local port used path
+    used=' '
+    while IFS= read -r path; do
+        used="$used$(get_env "$path/.env" FORWARD_DB_PORT) "
+    done <<<"$(worktree_paths)"
+    for port in $(seq 54330 54429); do
+        case "$used" in *" $port "*) continue ;; esac
+        if ! (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
+            echo "$port"
+            return 0
+        fi
+    done
+    fail 'No free port for the database found'
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Setup of the levels
+# ---------------------------------------------------------------------------------------------------------------------
+
+# Branches that were started before bin/worktree existed do not have the necessary compose files
+check_ref_supports_level() {
+    local ref=$1 level=$2
+    if [ "$level" = light ]; then
+        git -C "$MAIN" cat-file -e "$ref:$LIGHT_COMPOSE_FILE" 2>/dev/null && return 0
+    elif [ "$level" = full ]; then
+        git -C "$MAIN" show "$ref:docker-compose.yml" | grep -q TRAEFIK_PREFIX && return 0
+    else
+        return 0
+    fi
+    fail "$ref does not support $level worktrees yet, it needs to be rebased on a version with bin/worktree"
+}
+
+check_level_requirements() {
+    [ "$1" != normal ] || return 0
+    require_docker
+    [ -f "$MAIN/.env" ] || fail "The main checkout $MAIN is not set up, it has no .env file"
+    if [ "$1" = light ]; then
+        docker image inspect "$APP_IMAGE" >/dev/null 2>&1 ||
+            fail "The image $APP_IMAGE does not exist, start the main setup once to build it"
+    fi
+}
+
+write_light_env() {
+    local env="$DIR/.env" database main_project username password
+    database=$(database_name "$NAME")
+    main_project=$(main_compose config 2>/dev/null | sed -n 's/^name: //p')
+    username=$(get_env "$MAIN/.env" DB_USERNAME)
+    password=$(get_env "$MAIN/.env" DB_PASSWORD)
+
+    cp "$DIR/.env.example" "$env"
+    set_env "$env" COMPOSE_PROJECT_NAME "$PROJECT"
+    set_env "$env" COMPOSE_FILE "$LIGHT_COMPOSE_FILE"
+    set_env "$env" APP_SERVICE worktree
+    set_env "$env" MAIN_NETWORK_NAME "${main_project}_sail"
+    # The development database is separate as well, so that no command can change the data of the main setup
+    set_env "$env" DB_HOST pgsql_test
+    set_env "$env" DB_DATABASE "${database}__dev"
+    set_env "$env" DB_USERNAME "$username"
+    set_env "$env" DB_PASSWORD "$password"
+    set_env "$env" DB_TEST_HOST pgsql_test
+    set_env "$env" DB_TEST_DATABASE "$database"
+    set_env "$env" DB_TEST_USERNAME "$username"
+    set_env "$env" DB_TEST_PASSWORD "$password"
+    set_env "$env" MAIL_MAILER log
+    set_env "$env" FILESYSTEM_DISK local
+    set_env "$env" PUBLIC_FILESYSTEM_DISK public
+}
+
+write_full_env() {
+    local env="$DIR/.env" host key value port
+    host="$NAME.$(main_domain)"
+    port=$(free_database_port)
+    if [ "$COPY_ENV" = yes ]; then
+        cp "$MAIN/.env" "$env"
+    else
+        cp "$DIR/.env.example" "$env"
+        for key in NETWORK_NAME REVERSE_PROXY_IP; do
+            value=$(get_env "$MAIN/.env" "$key")
+            [ -z "$value" ] || set_env "$env" "$key" "$value"
+        done
+    fi
+    set_env "$env" COMPOSE_PROJECT_NAME "$PROJECT"
+    set_env "$env" COMPOSE_FILE docker-compose.yml
+    # The suffix prevents clashes between, for example, the vite router of "foo" and a worktree "foo-vite"
+    set_env "$env" TRAEFIK_PREFIX "$NAME-wt"
+    set_env "$env" NGINX_HOST_NAME "$host"
+    set_env "$env" VITE_HOST_NAME "vite.$host"
+    set_env "$env" APP_URL "http://$host"
+    set_env "$env" S3_URL "http://storage.$host/local"
+    set_env "$env" S3_ENDPOINT "http://storage.$host"
+    set_env "$env" FORWARD_DB_PORT "$port"
+}
+
+main_domain() {
+    local domain
+    domain=$(get_env "$MAIN/.env" NGINX_HOST_NAME)
+    echo "${domain:-solidtime.test}"
+}
+
+clone_dependencies() {
+    local path pids='' pid
+    info 'Copying dependencies from the main checkout'
+    for path in vendor node_modules; do
+        if [ -d "$MAIN/$path" ] && [ ! -d "$DIR/$path" ]; then
+            clone_directory "$MAIN/$path" "$DIR/$path" &
+            pids="$pids $!"
+        fi
+    done
+    for pid in $pids; do
+        wait "$pid" || fail 'Copying the dependencies failed'
+    done
+    # The frontend build prints an error if this file does not exist
+    [ -e "$DIR/modules_statuses.json" ] || echo '{}' >"$DIR/modules_statuses.json"
+}
+
+install_dependencies() {
+    local extension
+    # Also necessary if nothing changed, the copied autoloader contains the classes of the main checkout
+    info 'Installing composer dependencies'
+    for extension in "$DIR"/extensions/*/composer.json; do
+        [ -f "$extension" ] || continue
+        extension="extensions/$(basename "$(dirname "$extension")")"
+        if ! app composer install --no-interaction --quiet --working-dir="$extension" >/dev/null 2>&1; then
+            # For example paid packages, the credentials for them (auth.json) are deliberately not copied
+            warn "composer install failed in $extension, using the packages of the main checkout, which can be a different version. To fix it, add an auth.json there and run composer install."
+            app composer dump-autoload --no-interaction --quiet --working-dir="$extension"
+        fi
+    done
+    app composer install --no-interaction --quiet
+
+    # npm ci always starts from scratch, so it only runs if the copied packages do not match the lock file
+    if ! app node -e '
+        const { readFileSync } = require("node:fs");
+        const read = (file) => JSON.parse(readFileSync(file, "utf8")).packages;
+        const installed = read("node_modules/.package-lock.json");
+        const matches = Object.entries(read("package-lock.json")).every(([path, { version, link, optional }]) =>
+            !path.startsWith("node_modules/") || link || optional || installed[path]?.version === version);
+        process.exit(matches ? 0 : 1);
+    ' >/dev/null 2>&1; then
+        info 'Installing npm dependencies'
+        app npm ci --no-audit --no-fund --loglevel=error
+    fi
+}
+
+setup_light() {
+    local database
+    clone_dependencies
+    start_test_server
+    # The tests of the PDF exports use it
+    start_main_service gotenberg
+    write_light_env
+    info 'Creating databases'
+    for database in "$(database_name "$NAME")" "$(database_name "$NAME")__dev"; do
+        [ -n "$(test_server_sql "select 1 from pg_database where datname = '$database'")" ] ||
+            test_server_sql "create database \"$database\""
+    done
+    info 'Starting container'
+    (cd "$DIR" && docker compose up -d)
+    wait_for 'the container' app_user_is_ready
+    install_dependencies
+    app php artisan passport:keys --force --quiet
+}
+
+setup_full() {
+    clone_dependencies
+    write_full_env
+    info 'Starting containers'
+    (cd "$DIR" && docker compose up -d)
+    wait_for 'the container' app_user_is_ready
+    install_dependencies
+    app php artisan passport:keys --force --quiet
+    # Via TCP, because the server only accepts socket connections while it initializes a new database
+    wait_for 'the database' database_is_ready
+    info 'Migrating and seeding the database'
+    app php artisan migrate --seed --force --quiet
+    info 'Building the frontend'
+    app npm run build --silent >/dev/null
+    # The server was started before the dependencies were complete
+    (cd "$DIR" && docker compose restart laravel.test)
+}
+
+database_is_ready() {
+    (cd "$DIR" && docker compose exec -T pgsql pg_isready -q -h 127.0.0.1 </dev/null)
+}
+
+setup_level() {
+    trap 'warn "The setup is incomplete. Remove it with: bin/worktree remove $NAME --force"' EXIT
+    LEVEL=$1
+    set_env "$(state_file "$DIR")" LEVEL "$LEVEL"
+    case "$LEVEL" in
+        light) setup_light ;;
+        full) setup_full ;;
+    esac
+    trap - EXIT
+    info "Worktree is ready: $DIR"
+    if [ "$LEVEL" = full ]; then
+        echo "    http://$NAME.$(main_domain)"
+    fi
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Extensions
+# ---------------------------------------------------------------------------------------------------------------------
+
+# Prints "<name> <ref>" for each entry of the --extensions option
+resolve_extensions() {
+    local ref=$1 entry name extension_ref
+    for entry in $(echo "$2" | tr ',' ' '); do
+        name=${entry%%@*}
+        extension_ref=''
+        [ "$name" = "$entry" ] || extension_ref=${entry#*@}
+        case "$name" in '' | *[!A-Za-z0-9]*) fail "Invalid extension name: $name" ;; esac
+        [ -e "$MAIN/extensions/$name/.git" ] || fail "The main checkout has no extension $name"
+        if [ -z "$extension_ref" ]; then
+            extension_ref=$(git -C "$MAIN" show "$ref:extensions/manifest.json" |
+                sed -n "/\"$name\": {/,/}/s/.*\"ref\": \"\(.*\)\".*/\1/p")
+            [ -n "$extension_ref" ] ||
+                fail "$name is not in extensions/manifest.json, add a ref: $name@<branch>"
+        fi
+        if ! git -C "$MAIN/extensions/$name" rev-parse -q --verify "$extension_ref^{commit}" >/dev/null; then
+            git -C "$MAIN/extensions/$name" fetch --quiet --tags origin >&2 || true
+            git -C "$MAIN/extensions/$name" rev-parse -q --verify "$extension_ref^{commit}" >/dev/null ||
+                fail "The extension $name has no ref $extension_ref"
+        fi
+        echo "$name $extension_ref"
+    done
+}
+
+create_extensions() {
+    local name ref source target directory statuses=''
+    while read -r name ref; do
+        [ -n "$name" ] || continue
+        info "Adding extension $name ($ref)"
+        source="$MAIN/extensions/$name"
+        target="$DIR/extensions/$name"
+        if git -C "$source" show-ref -q --verify "refs/heads/$ref" &&
+            git -C "$source" worktree add --quiet "$target" "$ref" 2>/dev/null; then
+            :
+        else
+            # Tags, and branches that are already checked out somewhere else
+            git -C "$source" worktree add --quiet --detach "$target" "$ref"
+            warn "$name is on a detached HEAD, create a branch in it before you commit"
+        fi
+        for directory in vendor node_modules; do
+            [ ! -d "$source/$directory" ] || clone_directory "$source/$directory" "$target/$directory"
+        done
+        statuses="$statuses${statuses:+,}\"$name\":true"
+    done <<<"$1"
+    [ -z "$statuses" ] || echo "{$statuses}" >"$DIR/modules_statuses.json"
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Commands
+# ---------------------------------------------------------------------------------------------------------------------
+
+command_create() {
+    local argument='' level=normal name='' base='' extensions='' branch ref mode project
+    COPY_ENV=no
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --light) level=light ;;
+            --full) level=full ;;
+            --copy-env) COPY_ENV=yes ;;
+            --name | --base | --extensions)
+                [ $# -ge 2 ] || fail "$1 needs a value"
+                case "$1" in
+                    --name) name=$2 ;;
+                    --base) base=$2 ;;
+                    --extensions) extensions=$2 ;;
+                esac
+                shift
+                ;;
+            -*) fail "Unknown option: $1" ;;
+            *)
+                [ -z "$argument" ] || fail "Unexpected argument: $1"
+                argument=$1
+                ;;
+        esac
+        shift
+    done
+    [ -n "$argument" ] || fail 'The branch is missing, see: bin/worktree help'
+    [ "$COPY_ENV" = no ] || [ "$level" = full ] || fail '--copy-env is only possible with --full'
+
+    branch=$argument
+    case "$branch" in
+        */*) ;;
+        *) git -C "$MAIN" show-ref -q --verify "refs/heads/$branch" || branch="feature/$branch" ;;
+    esac
+    git check-ref-format --branch "$branch" >/dev/null 2>&1 || fail "Invalid branch name: $branch"
+
+    NAME=$(echo "${name:-${branch##*/}}" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-//; s/-$//')
+    [ -n "$NAME" ] || fail 'The name needs to contain letters or numbers'
+    # The limit comes from the maximum length of PostgreSQL identifiers
+    [ ${#NAME} -le 45 ] || fail "The name $NAME is longer than 45 characters, choose a shorter one with --name"
+    case "$RESERVED_NAMES" in
+        *" $NAME "*) fail "The name $NAME is used by the main setup, choose a different one with --name" ;;
+    esac
+    if echo "$NAME" | grep -Eq -- '-test-[0-9]+$'; then
+        fail "The name $NAME clashes with the databases of parallel tests, choose a different one with --name"
+    fi
+
+    DIR="$PARENT/solidtime-$NAME"
+    PROJECT="solidtime-$NAME"
+    [ ! -e "$DIR" ] || fail "$DIR already exists, choose a different name with --name"
+    check_level_requirements "$level"
+    if [ "$level" != normal ]; then
+        project=$(project_resources "$PROJECT")
+        [ -z "$project" ] ||
+            fail "There are already containers or volumes of the docker project $PROJECT, choose a different name with --name"
+    fi
+
+    if git -C "$MAIN" show-ref -q --verify "refs/heads/$branch"; then
+        mode=existing
+        ref=$branch
+    elif git -C "$MAIN" show-ref -q --verify "refs/remotes/origin/$branch"; then
+        mode=remote
+        ref="origin/$branch"
+    else
+        mode=new
+        if [ -z "$base" ]; then
+            git -C "$MAIN" fetch --quiet origin main || warn 'Could not fetch origin/main, using the last known state'
+            base='origin/main'
+        fi
+        ref=$base
+        git -C "$MAIN" rev-parse -q --verify "$ref^{commit}" >/dev/null || fail "Unknown base: $ref"
+    fi
+    [ "$mode" = new ] || [ -z "$base" ] || fail "The branch $branch already exists, --base is not possible"
+    check_ref_supports_level "$ref" "$level"
+    # Not inside of the here-string below, there an error would not stop the script
+    extensions=$(resolve_extensions "$ref" "$extensions")
+
+    info "Creating $DIR ($branch)"
+    case "$mode" in
+        existing) git -C "$MAIN" worktree add --quiet "$DIR" "$branch" ;;
+        remote) git -C "$MAIN" worktree add --quiet --track -b "$branch" "$DIR" "$ref" ;;
+        new) git -C "$MAIN" worktree add --quiet --no-track -b "$branch" "$DIR" "$ref" ;;
+    esac
+    echo "LEVEL=$level" >"$(state_file "$DIR")"
+    # Not part of the repository, but agents need it
+    if [ -f "$MAIN/AGENTS.md" ] && [ ! -e "$DIR/AGENTS.md" ]; then
+        cp "$MAIN/AGENTS.md" "$DIR/AGENTS.md"
+    fi
+    create_extensions "$extensions"
+    setup_level "$level"
+}
+
+command_upgrade() {
+    local name='' level=''
+    COPY_ENV=no
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --light) level=light ;;
+            --full) level=full ;;
+            --copy-env) COPY_ENV=yes ;;
+            -*) fail "Unknown option: $1" ;;
+            *)
+                [ -z "$name" ] || fail "Unexpected argument: $1"
+                name=$1
+                ;;
+        esac
+        shift
+    done
+    [ -n "$name" ] && [ -n "$level" ] || fail 'Usage: bin/worktree upgrade <name> --light|--full'
+    [ "$COPY_ENV" = no ] || [ "$level" = full ] || fail '--copy-env is only possible with --full'
+    load_worktree "$name"
+    case "$LEVEL-$level" in
+        normal-light | normal-full | light-full) ;;
+        *) fail "$NAME is a $LEVEL worktree, it can not be changed to $level" ;;
+    esac
+    check_level_requirements "$level"
+    check_ref_supports_level "$(git -C "$DIR" rev-parse HEAD)" "$level"
+    if [ "$LEVEL" = light ]; then
+        info 'Removing the light setup'
+        remove_project_resources "$PROJECT"
+        drop_databases "$NAME"
+    elif [ -n "$(project_resources "$PROJECT")" ]; then
+        fail "There are already containers or volumes of the docker project $PROJECT"
+    fi
+    if [ -f "$DIR/.env" ]; then
+        cp "$DIR/.env" "$DIR/.env.backup"
+        warn 'The previous .env file was moved to .env.backup'
+    fi
+    setup_level "$level"
+}
+
+command_list() {
+    local path state level name running url
+    printf '%-30s %-8s %-10s %-40s %s\n' NAME LEVEL CONTAINERS BRANCH URL
+    while IFS= read -r path; do
+        [ -d "$path" ] || continue
+        state=$(state_file "$path")
+        [ -n "$state" ] && [ -f "$state" ] || continue
+        level=$(get_env "$state" LEVEL)
+        name=$(basename "$path")
+        name=${name#solidtime-}
+        running='-'
+        url=''
+        if [ "$level" != normal ]; then
+            running=$(docker ps -q --filter "label=com.docker.compose.project=solidtime-$name" 2>/dev/null | wc -l | tr -d ' ')
+        fi
+        [ "$level" != full ] || url=$(get_env "$path/.env" APP_URL)
+        printf '%-30s %-8s %-10s %-40s %s\n' "$name" "$level" "$running" \
+            "$(git -C "$path" branch --show-current)" "$url"
+    done <<<"$(worktree_paths)"
+}
+
+# Fails if the checkout contains changes that only exist there
+check_nothing_is_lost() {
+    local label=$1 path=$2 changes
+    changes=$(git -C "$path" status --porcelain)
+    [ -z "$changes" ] || fail "$label has uncommitted changes, use --force to delete them:
+$changes"
+    [ "$(git -C "$path" rev-list --count HEAD --not --remotes --tags)" = 0 ] ||
+        fail "$label has commits that are not pushed, use --force to remove the worktree anyway (branches are kept)"
+}
+
+command_remove() {
+    local name='' force=no extension extension_name current
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --force) force=yes ;;
+            -*) fail "Unknown option: $1" ;;
+            *)
+                [ -z "$name" ] || fail "Unexpected argument: $1"
+                name=$1
+                ;;
+        esac
+        shift
+    done
+    [ -n "$name" ] || fail 'Usage: bin/worktree remove <name> [--force]'
+    load_worktree "$name"
+    current=$(pwd -P)
+    case "$current/" in
+        "$(cd "$DIR" && pwd -P)/"*) fail 'Leave the worktree before you remove it' ;;
+    esac
+    if [ "$force" = no ]; then
+        check_nothing_is_lost "$NAME" "$DIR"
+        for extension in "$DIR"/extensions/*/.git; do
+            [ -e "$extension" ] || continue
+            check_nothing_is_lost "The extension $(basename "$(dirname "$extension")")" "$(dirname "$extension")"
+        done
+    fi
+
+    if [ "$LEVEL" != normal ]; then
+        require_docker
+        info 'Removing containers and volumes'
+        remove_project_resources "$PROJECT"
+        # Also for full worktrees, in case an upgrade from light was interrupted
+        info 'Removing databases'
+        drop_databases "$NAME"
+    fi
+    info "Removing $DIR"
+    for extension in "$DIR"/extensions/*/.git; do
+        [ -f "$extension" ] || continue
+        extension_name=$(basename "$(dirname "$extension")")
+        git -C "$MAIN/extensions/$extension_name" worktree remove --force "$DIR/extensions/$extension_name"
+    done
+    git -C "$MAIN" worktree remove --force "$DIR"
+}
+
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# The first entry is always the main checkout, independent of the worktree the script is started from
+MAIN=$(git -C "$SCRIPT_DIR" worktree list --porcelain | sed -n '1s/^worktree //p')
+PARENT=$(dirname "$MAIN")
+
+command=${1:-help}
+[ $# -eq 0 ] || shift
+case "$command" in
+    create) command_create "$@" ;;
+    upgrade) command_upgrade "$@" ;;
+    list) command_list ;;
+    remove) command_remove "$@" ;;
+    help | -h | --help) usage ;;
+    *)
+        usage >&2
+        exit 1
+        ;;
+esac
