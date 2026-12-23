@@ -11,6 +11,8 @@ export type { CalendarSettings };
 const props = defineProps<{
     settings: CalendarSettings;
     activeView: string;
+    // Only calendars that are given activity data offer the activity setting
+    showActivitySetting?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -260,7 +262,7 @@ const hourOptions = Array.from({ length: 25 }, (_, i) => ({
                     </Select>
                 </Field>
 
-                <Field>
+                <Field v-if="showActivitySetting">
                     <FieldLabel for="calendar-group-activity">Activity</FieldLabel>
                     <Select
                         :model-value="groupActivity"

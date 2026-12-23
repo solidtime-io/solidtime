@@ -868,6 +868,7 @@ function getEventTimeRange(
                 :month-label="monthLabel"
                 :active-view="activeView"
                 :settings="calendarSettings"
+                :show-activity-setting="activityPeriods !== undefined"
                 @prev="handlePrev"
                 @next="handleNext"
                 @today="handleToday"
