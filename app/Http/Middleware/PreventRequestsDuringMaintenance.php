@@ -14,6 +14,7 @@ class PreventRequestsDuringMaintenance extends Middleware
      * @var array<int, string>
      */
     protected $except = [
-        //
+        // Otherwise the liveness probe fails and the container is restarted during maintenance
+        'health-check/up',
     ];
 }
