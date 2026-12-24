@@ -119,8 +119,18 @@ function handleSort(column: SortColumn) {
 const PAGE_SIZE = 15;
 const currentPage = ref(1);
 
-watch([() => props.sortColumn, () => props.sortDirection, () => props.projects], () => {
+watch([() => props.sortColumn, () => props.sortDirection], () => {
     currentPage.value = 1;
+});
+
+const totalPages = computed(() =>
+    Math.max(1, Math.ceil(sortedProjects.value.length / PAGE_SIZE))
+);
+
+watch(totalPages, (pages) => {
+    if (currentPage.value > pages) {
+        currentPage.value = pages;
+    }
 });
 
 const paginatedProjects = computed(() => {
